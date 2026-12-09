@@ -65,7 +65,7 @@ ID — handy during setup, since that value is needed for scheduled pushes.
 
 ### 🖥️ Dashboard (web)
 
-Single-user, no login. Two tabs sharing one design system.
+Single-user: sign in with Discord (only ids in `ALLOWED_DISCORD_IDS` get in). Two tabs sharing one design system.
 
 **Anime tab** — a poster grid split into three sections:
 

@@ -15,7 +15,9 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from anime.anime_checker import query_anilist
+from starlette.concurrency import run_in_threadpool
+
+from anime.anime_checker import latest_aired_episode, query_anilist
 from anime.database import set_offset as db_set_offset
 from web.db import subscriptions, watch_progress
 
@@ -111,13 +113,13 @@ query ($id: Int) {
 
 async def list_tracked_anime() -> dict[str, Any]:
     """Every subscribed anime, enriched and split into the three display groups."""
-    subs = list(subscriptions.find({}, {"_id": 0}))
+    subs = await run_in_threadpool(lambda: list(subscriptions.find({}, {"_id": 0})))
     if not subs:
         return {"groups": {GROUP_ON_AIR: [], GROUP_FINISHED_WATCHING: [], GROUP_FINISHED_DONE: []}}
 
     anime_ids = sorted({int(sub["anime_id"]) for sub in subs})
     media_by_id = await _fetch_media(anime_ids)
-    progress_by_id = _progress_map(anime_ids)
+    progress_by_id = await run_in_threadpool(_progress_map, anime_ids)
 
     # One card per anime even if it were subscribed more than once.
     seen: set[int] = set()
@@ -202,8 +204,7 @@ def _build_item(
         }
 
     next_airing = media.get("nextAiringEpisode") or None
-    aired_nodes = ((media.get("airingSchedule") or {}).get("nodes")) or []
-    latest_episode, latest_episode_at = _latest_aired(next_airing, aired_nodes, media.get("episodes"))
+    latest_episode, latest_episode_at = _latest_aired(media)
     total_episodes = media.get("episodes") or latest_episode
 
     if next_airing:
@@ -238,33 +239,13 @@ def _build_item(
     }
 
 
-def _latest_aired(
-    next_airing: dict[str, Any] | None,
-    aired_nodes: list[dict[str, Any]],
-    total_episodes: int | None,
-) -> tuple[int | None, int | None]:
-    """Latest aired episode number and when it aired.
-
-    `nextAiringEpisode.episode - 1` is used rather than max() over the schedule
-    because AniList caps the schedule at 50 nodes — for a long-running series
-    those 50 are the *earliest* episodes, not the most recent ones.
-    """
-    if next_airing and next_airing.get("episode"):
-        latest = int(next_airing["episode"]) - 1
-    elif total_episodes:
-        latest = int(total_episodes)
-    elif aired_nodes:
-        latest = max(int(node["episode"]) for node in aired_nodes if node.get("episode"))
-    else:
+def _latest_aired(media: dict[str, Any]) -> tuple[int | None, int | None]:
+    """Latest aired episode number and when it aired (rule shared with the Discord bot)."""
+    latest = latest_aired_episode(media)
+    if not latest:
         return None, None
-
-    if latest <= 0:
-        return None, None
-
-    aired_at = next(
-        (node.get("airingAt") for node in aired_nodes if node.get("episode") == latest),
-        None,
-    )
+    nodes = (media.get("airingSchedule") or {}).get("nodes") or []
+    aired_at = next((n.get("airingAt") for n in nodes if n.get("episode") == latest), None)
     return latest, aired_at
 
 
@@ -341,34 +322,9 @@ def clear_watch_progress(anime_id: int) -> None:
     watch_progress.delete_one({"anime_id": anime_id})
 
 
-def platform_catalog(items: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """Every service that can be chosen in the "watching on" dropdown.
-
-    The built-in catalogue plus any extra site names AniList has returned or the
-    user has already saved, so a previously-picked service never disappears from
-    the list just because it isn't built in.
-    """
-    catalog: dict[str, dict[str, Any]] = {
-        entry["site"].casefold(): dict(entry) for entry in STREAMING_PLATFORMS
-    }
-
-    for item in items or []:
-        for link in item.get("platforms") or []:
-            site = link.get("site")
-            if not site:
-                continue
-            entry = catalog.setdefault(site.casefold(), {"site": site, "color": None})
-            # AniList ships real favicons; prefer them over a colour swatch.
-            if link.get("icon") and not entry.get("icon"):
-                entry["icon"] = link["icon"]
-            if link.get("color") and not entry.get("color"):
-                entry["color"] = link["color"]
-
-        saved = item.get("platform")
-        if saved:
-            catalog.setdefault(saved.casefold(), {"site": saved, "color": None})
-
-    return sorted(catalog.values(), key=lambda entry: entry["site"].casefold())
+def platform_catalog() -> list[dict[str, Any]]:
+    """Every service that can be chosen in the "watching on" dropdown."""
+    return sorted(STREAMING_PLATFORMS, key=lambda entry: entry["site"].casefold())
 
 
 def set_airing_offset(anime_id: int, offset_minutes: int) -> dict[str, Any]:

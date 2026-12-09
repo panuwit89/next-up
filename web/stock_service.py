@@ -51,7 +51,7 @@ CACHE_TTL_NEWS_ERROR = 600
 def fetch_dashboard(symbols: list[str]) -> list[dict[str, Any]]:
     # A cold cache costs one provider call per symbol; run a few at once so the
     # first page load isn't N sequential round trips. map() keeps the order.
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         return list(pool.map(_row_or_error, symbols))
 
 

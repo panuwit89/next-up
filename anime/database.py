@@ -18,20 +18,15 @@ client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
 db = client["anime_bot_db"]
 collection = db["subscriptions"]
 
-def subscribe(guild_id: str, channel_id: str, anime_id: int, anime_title: str):
-    """เพิ่มหรืออัปเดตการแจ้งเตือนอนิเมะ"""
-    # replace_one แบบ upsert=True จะทำการค้นหา ถ้าเจอจะเขียนทับ ถ้าไม่เจอจะสร้างใหม่ (คล้ายกับ db[key] = {...} เดิม)
-    collection.replace_one(
+def subscribe(guild_id: str, channel_id: str, anime_id: int, anime_title: str, last_episode: int | None = None):
+    """เพิ่มหรืออัปเดตการแจ้งเตือนอนิเมะ (ถ้ามีอยู่แล้วจะเก็บ offset และตอนล่าสุดเดิมไว้)"""
+    collection.update_one(
         {"guild_id": guild_id, "anime_id": anime_id},
         {
-            "guild_id": guild_id,
-            "channel_id": channel_id,
-            "anime_id": anime_id,
-            "anime_title": anime_title,
-            "last_episode": None,
-            "offset_minutes": 0 # เพิ่มค่าเริ่มต้นไว้กัน error ในฟังก์ชันอื่น
+            "$set": {"channel_id": channel_id, "anime_title": anime_title},
+            "$setOnInsert": {"last_episode": last_episode, "offset_minutes": 0},
         },
-        upsert=True
+        upsert=True,
     )
 
 def unsubscribe(guild_id: str, anime_id: int):

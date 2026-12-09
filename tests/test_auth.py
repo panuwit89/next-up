@@ -94,3 +94,17 @@ def test_removing_id_from_allowlist_logs_out(client, monkeypatch):
 
     monkeypatch.setattr(auth, "get_settings", lambda: type("S", (), {"allowed_discord_ids": {"222"}})())
     assert client.get("/api/me").status_code == 401
+
+
+def test_webhook_without_owner_only_answers_id(client, monkeypatch):
+    from finance.line_client import LineTextEvent
+
+    queued, replies = [], []
+    monkeypatch.setattr(main, "run_ondemand_brief", lambda *a: queued.append(a))
+    monkeypatch.setattr(main.line_client, "reply_message", lambda token, text: replies.append(text))
+    events = [LineTextEvent("t1", "NVDA", "U1"), LineTextEvent("t2", "id", "U1")]
+    monkeypatch.setattr(main.line_client, "parse_webhook_events", lambda body, sig: events)
+    monkeypatch.setattr(main, "get_settings", lambda: type("S", (), {"LINE_USER_ID": ""})())
+
+    assert client.post("/webhook", content=b"{}").status_code == 200
+    assert queued == [] and replies == ["LINE_USER_ID=U1"]

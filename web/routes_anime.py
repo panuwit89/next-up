@@ -13,7 +13,6 @@ from starlette.concurrency import run_in_threadpool
 from anime.anime_checker import get_airing_episodes
 from anime.database import subscribe as db_subscribe
 from anime.database import unsubscribe as db_unsubscribe
-from anime.database import update_last_episode
 from web.anime_service import (
     MAX_OFFSET_MINUTES,
     clear_watch_progress,
@@ -103,6 +102,17 @@ def _default_target() -> tuple[str, str]:
     )
 
 
+def _unsubscribe_all(anime_ids: list[int]) -> list[int]:
+    removed = []
+    for anime_id in anime_ids:
+        guilds = [sub["guild_id"] for sub in subscriptions.find({"anime_id": anime_id}, {"_id": 0, "guild_id": 1})]
+        deleted = [db_unsubscribe(str(guild_id), anime_id) for guild_id in guilds]
+        if any(deleted):
+            clear_watch_progress(anime_id)
+            removed.append(anime_id)
+    return removed
+
+
 @router.get("")
 async def get_tracked() -> dict[str, Any]:
     with _upstream_errors("loading the watchlist"):
@@ -134,19 +144,15 @@ async def subscribe_anime(payload: SubscribeRequest) -> dict[str, Any]:
 
         found = results[0]
         title = payload.title or found["title"]
-        guild_id, channel_id = _default_target()
+        guild_id, channel_id = await run_in_threadpool(_default_target)
 
         # Look the aired episode up BEFORE saving: if AniList is down this raises
         # (-> 502) and nothing is subscribed, instead of saving an empty last_episode
         # that would announce an old episode on the next check.
         latest_episode, _ = await get_airing_episodes(payload.anime_id)
 
-        await run_in_threadpool(db_subscribe, guild_id, channel_id, payload.anime_id, title)
-
-        # Match the Discord flow: record the already-aired episode so subscribing
-        # doesn't immediately fire a notification for an episode released earlier.
-        if latest_episode:
-            await run_in_threadpool(update_last_episode, guild_id, payload.anime_id, latest_episode)
+        # Saved in the same write, so subscribing doesn't fire an alert for an already-aired episode.
+        await run_in_threadpool(db_subscribe, guild_id, channel_id, payload.anime_id, title, latest_episode)
 
         return {"status": "subscribed", "anime_id": payload.anime_id, "title": title}
 
@@ -154,16 +160,7 @@ async def subscribe_anime(payload: SubscribeRequest) -> dict[str, Any]:
 @router.delete("")
 async def unsubscribe_anime(payload: UnsubscribeRequest) -> dict[str, Any]:
     with _upstream_errors("unsubscribing"):
-        removed = []
-        for anime_id in payload.anime_ids:
-            subscriptions_removed = False
-            for sub in list(subscriptions.find({"anime_id": anime_id}, {"_id": 0, "guild_id": 1})):
-                if await run_in_threadpool(db_unsubscribe, str(sub["guild_id"]), anime_id):
-                    subscriptions_removed = True
-            if subscriptions_removed:
-                await run_in_threadpool(clear_watch_progress, anime_id)
-                removed.append(anime_id)
-
+        removed = await run_in_threadpool(_unsubscribe_all, payload.anime_ids)
         return {"status": "unsubscribed", "removed": removed}
 
 

@@ -68,7 +68,7 @@ def test_anilist_failure_raises_instead_of_looking_like_no_episodes(monkeypatch)
     ],
 )
 def test_latest_aired_episode(media, expected):
-    assert checker._latest_aired_episode(media) == expected
+    assert checker.latest_aired_episode(media) == expected
 
 
 # ---- new-episode check: mark as seen only after the alert is sent ---------
@@ -123,3 +123,43 @@ def test_missing_channel_does_not_mark_episode_seen(monkeypatch):
     saved = setup_check(monkeypatch, None)
     run(bot_mod.check_new_episodes())
     assert saved == []
+
+
+# ---- dashboard grouping rule ----------------------------------------------
+
+import web.anime_service as svc
+
+
+@pytest.mark.parametrize(
+    "media, watched, group",
+    [
+        ({"nextAiringEpisode": {"episode": 5, "airingAt": 1}, "episodes": 12}, 99, svc.GROUP_ON_AIR),
+        ({"episodes": 12}, 12, svc.GROUP_FINISHED_DONE),
+        ({"episodes": 12}, 11, svc.GROUP_FINISHED_WATCHING),
+        (None, 0, svc.GROUP_FINISHED_WATCHING),  # AniList did not return it
+    ],
+)
+def test_grouping_rule(media, watched, group):
+    item = svc._build_item(
+        anime_id=1,
+        subscription={"anime_title": "Show"},
+        media=media,
+        progress={"watched_episode": watched},
+    )
+    assert item["group"] == group
+
+
+def test_subscribe_keeps_offset_and_sets_last_episode_in_one_write(monkeypatch):
+    import anime.database as database
+
+    calls = []
+
+    class Fake:
+        def update_one(self, *args, **kwargs):
+            calls.append((args, kwargs))
+
+    monkeypatch.setattr(database, "collection", Fake())
+    database.subscribe("g", "c", 1, "Show", 7)
+    (flt, update), kwargs = calls[0]
+    assert update["$setOnInsert"] == {"last_episode": 7, "offset_minutes": 0}
+    assert "offset_minutes" not in update["$set"] and kwargs["upsert"] is True

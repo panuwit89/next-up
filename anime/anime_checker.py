@@ -176,7 +176,7 @@ async def get_airing_episodes(anime_id: int, offset_minutes: int = 0):
     return max(n["episode"] for n in aired), None
 
 
-def _latest_aired_episode(media: dict):
+def latest_aired_episode(media: dict):
     """Latest aired episode from a Media object, or None.
 
     nextAiringEpisode - 1 is used because the 50-node airingSchedule holds the
@@ -216,7 +216,7 @@ async def get_episode_list(anime_id: int):
         return None, []
     media = data["Media"]
 
-    latest = _latest_aired_episode(media) or 0
+    latest = latest_aired_episode(media) or 0
     return media, [{"episode": n} for n in range(1, latest + 1)]
 
 
@@ -232,5 +232,5 @@ async def get_latest_episode(anime_id: int):
         "image": media["coverImage"]["large"],
         "url": media.get("siteUrl"),
         "score": media.get("averageScore"),
-        "latest_episode": _latest_aired_episode(media),
+        "latest_episode": latest_aired_episode(media),
     }

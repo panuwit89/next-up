@@ -61,11 +61,9 @@ async def cmd_subscribe(interaction: discord.Interaction, query: str = None, ani
             str(interaction.guild_id),
             str(interaction.channel_id),
             anime_id,
-            title
+            title,
+            ep_num,
         )
-
-        if ep_num:
-            await asyncio.to_thread(update_last_episode, str(interaction.guild_id), anime_id, ep_num)
 
         embed = discord.Embed(
             title="✅ ติดตามสำเร็จ!",
@@ -122,15 +120,13 @@ async def cmd_subscribe(interaction: discord.Interaction, query: str = None, ani
                 return
 
             await asyncio.to_thread(
-            subscribe,
+                subscribe,
                 str(interaction.guild_id),
                 str(interaction.channel_id),
                 selected_id,
-                title
+                title,
+                ep_num,
             )
-
-            if ep_num:
-                await asyncio.to_thread(update_last_episode, str(interaction.guild_id), selected_id, ep_num)
 
             embed = discord.Embed(
                 title="✅ ติดตามสำเร็จ!",
@@ -181,8 +177,8 @@ async def cmd_list(interaction: discord.Interaction):
         except AniListError:
             latest_ep = None
 
+        # Display only: saving here would mark an episode seen before the 10-minute check announces it.
         if latest_ep and (ep == "?" or ep is None or latest_ep > ep):
-            await asyncio.to_thread(update_last_episode, str(interaction.guild_id), sub["anime_id"], latest_ep)
             ep = latest_ep
 
         next_ep = await get_next_airing_episode(sub["anime_id"])
@@ -216,9 +212,6 @@ async def cmd_onair(interaction: discord.Interaction, limit: int = 10):
     if not results:
         await interaction.followup.send("❌ ดึงข้อมูลไม่ได้ในตอนนี้ ลองใหม่อีกครั้งนะครับ")
         return
-
-    # เรียงตาม score
-    results.sort(key=lambda x: x.get("score") or 0, reverse=True)
 
     embed = discord.Embed(
         title="📺 อนิเมะที่กำลัง On Air อยู่ตอนนี้",
@@ -406,6 +399,7 @@ async def check_new_episodes():
             await asyncio.sleep(1)  # หน่วงเวลาเพื่อไม่ให้ hit rate limit
 
         except Exception as e:
+            last_episode_check_error = f"{sub.get('anime_title')}: {e}"
             print(f"❌ Error ตรวจสอบ {sub.get('anime_title')}: {e}")
 
     last_episode_check_finished_at = utc_now()

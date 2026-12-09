@@ -27,10 +27,6 @@ def run_weekly_company_brief(query: str | None = None) -> str | None:
     return brief.alt_text
 
 
-# Kept for backwards-compatibility with the old name.
-run_daily_brief = run_weekly_company_brief
-
-
 def run_ondemand_brief(query: str, reply_token: str, user_id: str | None = None) -> dict[str, Any]:
     """On-demand reply triggered by a LINE webhook message."""
     brief = _build_brief(query)

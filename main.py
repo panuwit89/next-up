@@ -169,6 +169,10 @@ async def webhook(request: Request, background: BackgroundTasks) -> dict[str, An
         if owner and event.user_id != owner:
             logger.warning("Ignoring LINE message from non-owner user_id=%r", event.user_id)
             continue
+        # No owner configured yet: only the setup "id" command may run, never a brief.
+        if not owner and not _is_user_id_command(event.text):
+            logger.warning("LINE_USER_ID is not set; ignoring non-id message.")
+            continue
         logger.info("LINE message received: text=%r user_id=%r", event.text, event.user_id)
         if _is_user_id_command(event.text):
             user_id = event.user_id or "User ID was not included in this event."

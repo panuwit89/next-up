@@ -57,7 +57,7 @@ async def stock_detail(
     range: str = Query(default="1d", description=f"One of: {', '.join(RANGE_INTERVALS)}"),
 ) -> dict[str, Any]:
     try:
-        return await run_in_threadpool(fetch_detail, symbol.upper(), range)
+        return await run_in_threadpool(fetch_detail, resolve_stock_symbol(symbol), range)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
@@ -66,5 +66,9 @@ async def stock_detail(
 
 @router.get("/{symbol}/news")
 async def stock_news(symbol: str, limit: int = Query(default=5, ge=1, le=10)) -> dict[str, Any]:
-    articles = await run_in_threadpool(fetch_symbol_news, symbol.upper(), limit)
-    return {"symbol": symbol.upper(), "articles": articles}
+    try:
+        symbol = resolve_stock_symbol(symbol)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    articles = await run_in_threadpool(fetch_symbol_news, symbol, limit)
+    return {"symbol": symbol, "articles": articles}

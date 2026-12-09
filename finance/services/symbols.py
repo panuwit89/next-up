@@ -119,10 +119,6 @@ def normalize_stock_symbol(symbol: str) -> str:
     return normalized
 
 
-def is_stock_symbol_query(query: str | None) -> bool:
-    return bool(extract_stock_symbols(query))
-
-
 def company_name_for_symbol(symbol: str) -> str:
     resolved = resolve_stock_symbol(symbol)
     return COMPANY_NAMES.get(resolved, resolved)
