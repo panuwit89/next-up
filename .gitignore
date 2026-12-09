@@ -12,3 +12,8 @@ frontend/.vite
 # and ~2.9 MB of files that are not this project's work. `.claude/launch.json`
 # is ours, so it stays tracked.
 .claude/skills/
+
+# Installed agent skills and generated graph output. Regenerable.
+# skills-lock.json is a lockfile: commit it if you want pinned skill versions.
+.agents/
+graphify-out/
