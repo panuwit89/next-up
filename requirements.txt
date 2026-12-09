@@ -1,5 +1,7 @@
 # ---- Web layer (shared) ----
 fastapi==0.111.0
+# Signs the login session cookie (Starlette SessionMiddleware).
+itsdangerous==2.2.0
 uvicorn[standard]==0.29.0
 
 # ---- Config ----

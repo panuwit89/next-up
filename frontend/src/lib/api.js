@@ -1,5 +1,5 @@
 /**
- * Thin wrapper over the FastAPI dashboard API (`/api/*`, single user, no auth).
+ * Thin wrapper over the FastAPI dashboard API (`/api/*`, behind the Discord login cookie).
  *
  * Every call resolves to parsed JSON or throws an Error carrying the message
  * FastAPI put in `detail`, so callers can surface it verbatim.
@@ -40,6 +40,10 @@ async function request(path, { method = "GET", body, signal } = {}) {
   }
 
   const payload = await response.json().catch(() => null);
+  if (response.status === 401 && path !== "/me") {
+    // The session expired (or the id left the allowlist): send the app back to the login page.
+    window.dispatchEvent(new Event("auth:expired"));
+  }
   if (!response.ok) {
     throw new ApiError(
       readDetail(payload, `Request failed (${response.status})`),
@@ -48,6 +52,12 @@ async function request(path, { method = "GET", body, signal } = {}) {
   }
   return payload;
 }
+
+/* ------------------------------------------------------------ session ---- */
+
+export const getMe = (signal) => request("/me", { signal });
+
+export const logout = () => request("/logout", { method: "POST" });
 
 /* -------------------------------------------------------------- anime ---- */
 

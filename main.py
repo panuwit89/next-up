@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -11,16 +12,19 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 from linebot.v3.exceptions import InvalidSignatureError
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from anime.bot import bot as anime_bot, get_health_status as anime_health_status
+from finance.config import get_settings
 from finance.brief import run_ondemand_brief, run_weekly_company_brief
 from finance.line_client import LineClient
 from finance.scheduler import create_scheduler
+from web.auth import auth_router, require_user, session_router
 from web.db import ensure_indexes
 from web.routes_anime import router as anime_router
 from web.routes_stocks import router as stocks_router
@@ -95,10 +99,23 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Combined Bot (Anime + Finance)", lifespan=lifespan)
 line_client = LineClient()
 
+_settings = get_settings()
+app.add_middleware(
+    SessionMiddleware,
+    # Without a secret nobody can log in anyway (auth_configured is False); the
+    # random key just keeps the middleware valid and the cookie unforgeable.
+    secret_key=_settings.SESSION_SECRET or secrets.token_urlsafe(32),
+    max_age=30 * 24 * 3600,
+    same_site="lax",
+    https_only=bool(_settings.dashboard_url),
+)
+
 # Dashboard API. Registered before any future static-file mount so the SPA
 # catch-all can never swallow /api, /webhook or /health.
-app.include_router(anime_router)
-app.include_router(stocks_router)
+app.include_router(auth_router)
+app.include_router(session_router)
+app.include_router(anime_router, dependencies=[Depends(require_user)])
+app.include_router(stocks_router, dependencies=[Depends(require_user)])
 
 
 @app.get("/health")
@@ -114,15 +131,27 @@ async def health_anime() -> dict[str, Any]:
 
 
 @app.post("/trigger")
-async def trigger(payload: TriggerRequest | None = None) -> dict[str, Any]:
-    """Manually fire the finance weekly brief (useful for testing the schedule)."""
+async def trigger(
+    payload: TriggerRequest | None = None,
+    x_trigger_token: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Manually fire the finance weekly brief. Needs the TRIGGER_TOKEN header."""
+    expected = get_settings().TRIGGER_TOKEN
+    if not expected:
+        raise HTTPException(status_code=403, detail="/trigger is disabled: set TRIGGER_TOKEN.")
+    if not x_trigger_token or not secrets.compare_digest(x_trigger_token, expected):
+        raise HTTPException(status_code=401, detail="Invalid trigger token.")
+
     query = payload.query if payload else None
-    summary = await run_in_threadpool(run_weekly_company_brief, query)
+    try:
+        summary = await run_in_threadpool(run_weekly_company_brief, query)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Brief was not delivered: {exc}") from exc
     return {"status": "completed", "summary": summary}
 
 
 @app.post("/webhook")
-async def webhook(request: Request) -> dict[str, Any]:
+async def webhook(request: Request, background: BackgroundTasks) -> dict[str, Any]:
     signature = request.headers.get("x-line-signature")
     body = await request.body()
 
@@ -133,8 +162,13 @@ async def webhook(request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Invalid LINE signature.") from exc
 
     logger.info("Received %s LINE webhook event(s).", len(events))
+    # Only the owner may talk to the bot; every other sender would cost LLM and NewsAPI quota.
+    owner = get_settings().LINE_USER_ID
     results = []
     for event in events:
+        if owner and event.user_id != owner:
+            logger.warning("Ignoring LINE message from non-owner user_id=%r", event.user_id)
+            continue
         logger.info("LINE message received: text=%r user_id=%r", event.text, event.user_id)
         if _is_user_id_command(event.text):
             user_id = event.user_id or "User ID was not included in this event."
@@ -150,12 +184,10 @@ async def webhook(request: Request) -> dict[str, Any]:
             results.append({"user_id": event.user_id, "summary_sent": False, "command": "user_id"})
             continue
 
-        result = await run_in_threadpool(
-            run_ondemand_brief,
-            event.text,
-            event.reply_token,
-        )
-        results.append({"user_id": event.user_id, "summary_sent": bool(result.get("summary"))})
+        # The brief can outlive LINE's reply token, so answer the webhook now and
+        # build it in the background (it falls back to a push if the token expired).
+        background.add_task(run_ondemand_brief, event.text, event.reply_token, event.user_id)
+        results.append({"user_id": event.user_id, "queued": True})
 
     return {"status": "ok", "handled": len(results), "results": results}
 

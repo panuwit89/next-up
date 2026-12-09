@@ -52,7 +52,8 @@ async def cmd_subscribe(interaction: discord.Interaction, query: str = None, ani
         title = anime.get("title", {}).get("romaji", "Unknown")
         ep_num, ep_title = await get_airing_episodes(anime_id)
 
-        subscribe(
+        await asyncio.to_thread(
+            subscribe,
             str(interaction.guild_id),
             str(interaction.channel_id),
             anime_id,
@@ -60,7 +61,7 @@ async def cmd_subscribe(interaction: discord.Interaction, query: str = None, ani
         )
 
         if ep_num:
-            update_last_episode(str(interaction.guild_id), anime_id, ep_num)
+            await asyncio.to_thread(update_last_episode, str(interaction.guild_id), anime_id, ep_num)
 
         embed = discord.Embed(
             title="✅ ติดตามสำเร็จ!",
@@ -110,7 +111,8 @@ async def cmd_subscribe(interaction: discord.Interaction, query: str = None, ani
 
             ep_num, ep_title = await get_airing_episodes(selected_id)
 
-            subscribe(
+            await asyncio.to_thread(
+            subscribe,
                 str(interaction.guild_id),
                 str(interaction.channel_id),
                 selected_id,
@@ -118,7 +120,7 @@ async def cmd_subscribe(interaction: discord.Interaction, query: str = None, ani
             )
 
             if ep_num:
-                update_last_episode(str(interaction.guild_id), selected_id, ep_num)
+                await asyncio.to_thread(update_last_episode, str(interaction.guild_id), selected_id, ep_num)
 
             embed = discord.Embed(
                 title="✅ ติดตามสำเร็จ!",
@@ -138,7 +140,7 @@ async def cmd_subscribe(interaction: discord.Interaction, query: str = None, ani
 @bot.tree.command(name="unsubscribe", description="ยกเลิกการติดตามอนิเมะ")
 @app_commands.describe(anime_id="Anime ID (จาก /list)")
 async def cmd_unsubscribe(interaction: discord.Interaction, anime_id: int):
-    success = unsubscribe(str(interaction.guild_id), anime_id)
+    success = await asyncio.to_thread(unsubscribe, str(interaction.guild_id), anime_id)
 
     if success:
         await interaction.response.send_message(f"✅ ยกเลิกการติดตาม Anime ID `{anime_id}` แล้ว")
@@ -150,7 +152,7 @@ async def cmd_unsubscribe(interaction: discord.Interaction, anime_id: int):
 async def cmd_list(interaction: discord.Interaction):
     await interaction.response.defer()
 
-    subs = get_guild_subscriptions(str(interaction.guild_id))
+    subs = await asyncio.to_thread(get_guild_subscriptions, str(interaction.guild_id))
 
     if not subs:
         await interaction.followup.send("📋 ยังไม่ได้ติดตามอนิเมะเรื่องใด ใช้ `/subscribe` เพื่อเริ่มต้น")
@@ -163,11 +165,11 @@ async def cmd_list(interaction: discord.Interaction):
 
     for sub in subs:
         ep = sub.get("last_episode", "?")
-        offset = get_offset(str(interaction.guild_id), sub["anime_id"])
+        offset = await asyncio.to_thread(get_offset, str(interaction.guild_id), sub["anime_id"])
         latest_ep, _ = await get_airing_episodes(sub["anime_id"], offset)
 
         if latest_ep and (ep == "?" or ep is None or latest_ep > ep):
-            update_last_episode(str(interaction.guild_id), sub["anime_id"], latest_ep)
+            await asyncio.to_thread(update_last_episode, str(interaction.guild_id), sub["anime_id"], latest_ep)
             ep = latest_ep
 
         next_ep = await get_next_airing_episode(sub["anime_id"])
@@ -218,7 +220,7 @@ async def cmd_onair(interaction: discord.Interaction, limit: int = 10):
         next_ep = anime.get("nextAiringEpisode")
 
         if next_ep:
-            offset = get_offset(str(interaction.guild_id), anime_id)
+            offset = await asyncio.to_thread(get_offset, str(interaction.guild_id), anime_id)
             day_str = format_airing_time(next_ep["airingAt"], offset)
             offset_str = f" (+{offset}น.)" if offset else ""
             next_str = f"ตอน {next_ep['episode']} — {day_str}{offset_str}"
@@ -284,7 +286,7 @@ async def cmd_episodes(interaction: discord.Interaction, anime_id: int):
     offset_minutes="จำนวนนาทีที่ช้ากว่า AniList เช่น 30 หรือ 60 นาที"
 )
 async def cmd_setoffset(interaction: discord.Interaction, anime_id: int, offset_minutes: int):
-    success = set_offset(str(interaction.guild_id), anime_id, offset_minutes)
+    success = await asyncio.to_thread(set_offset, str(interaction.guild_id), anime_id, offset_minutes)
 
     if success:
         await interaction.response.send_message(
@@ -345,7 +347,7 @@ async def check_new_episodes():
     last_episode_check_error = None
     """ตรวจสอบอนิเมะทุกครึ่งชั่วโมง"""
     print("🔍 กำลังตรวจสอบตอนใหม่...")
-    subs = get_subscriptions()
+    subs = await asyncio.to_thread(get_subscriptions)
 
     for sub in subs:
         try:
@@ -361,10 +363,10 @@ async def check_new_episodes():
 
             # มีตอนใหม่!
             if last_ep is None or ep_num > last_ep:
-                update_last_episode(guild_id, anime_id, ep_num)
-
                 channel = bot.get_channel(int(channel_id))
                 if not channel:
+                    # Not marked as seen: retry on the next run instead of losing the alert.
+                    print(f"⚠️ ไม่พบช่อง {channel_id} สำหรับ {sub['anime_title']} จะลองใหม่รอบหน้า")
                     continue
 
                 anime_info = await get_latest_episode(anime_id)
@@ -384,6 +386,8 @@ async def check_new_episodes():
                 embed.set_footer(text="ข้อมูลจาก MyAnimeList")
 
                 await channel.send("@here", embed=embed)
+                # Saved only after a successful send, so a failed send is retried.
+                await asyncio.to_thread(update_last_episode, guild_id, anime_id, ep_num)
                 print(f"✅ แจ้งเตือน {sub['anime_title']} ตอน {ep_num}")
 
             await asyncio.sleep(1)  # หน่วงเวลาเพื่อไม่ให้ hit rate limit

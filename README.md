@@ -215,7 +215,9 @@ Single user, no authentication. All JSON.
 `GET /api/stocks/{symbol}?range=` · `GET /api/stocks/{symbol}/news`
 
 **Other** — `GET /health` (uptime pinger) · `GET /health/anime` (bot status) ·
-`POST /webhook` (LINE) · `POST /trigger` (fire the weekly brief manually)
+`POST /webhook` (LINE) · `POST /trigger` (fire the weekly brief manually; needs header `x-trigger-token` = `TRIGGER_TOKEN`)
+
+**Dashboard login** — every `/api/*` route needs a "Continue with Discord" session. Only Discord ids in `ALLOWED_DISCORD_IDS` get in. Setup: in your bot's application at discord.com/developers → OAuth2 → Redirects, add `<your-url>/auth/discord/callback` (locally `http://127.0.0.1:8080/auth/discord/callback`), then set `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET` and `ALLOWED_DISCORD_IDS` (see `.env.example`). For local login, open the built app at `http://127.0.0.1:8080`, not the Vite dev server. Tests: `pip install -r requirements-dev.txt && pytest`.
 
 Interactive docs at `/docs` when running.
 

@@ -23,6 +23,7 @@ def run_weekly_company_brief(query: str | None = None) -> str | None:
         LineClient().push_brief(brief)
     except Exception:
         logger.exception("Failed to push weekly brief to LINE.")
+        raise  # the scheduler logs it and /trigger reports it, instead of claiming success
     return brief.alt_text
 
 
@@ -30,13 +31,19 @@ def run_weekly_company_brief(query: str | None = None) -> str | None:
 run_daily_brief = run_weekly_company_brief
 
 
-def run_ondemand_brief(query: str, reply_token: str) -> dict[str, Any]:
+def run_ondemand_brief(query: str, reply_token: str, user_id: str | None = None) -> dict[str, Any]:
     """On-demand reply triggered by a LINE webhook message."""
     brief = _build_brief(query)
+    client = LineClient()
     try:
-        LineClient().reply_brief(reply_token or "", brief)
+        client.reply_brief(reply_token or "", brief)
     except Exception:
-        logger.exception("Failed to reply on-demand brief to LINE.")
+        # The reply token lasts about a minute; a slow brief falls back to a push.
+        logger.warning("Reply failed; pushing the on-demand brief instead.", exc_info=True)
+        try:
+            client.push_brief(brief, user_id)
+        except Exception:
+            logger.exception("Failed to deliver on-demand brief to LINE.")
     return {"summary": brief.alt_text}
 
 

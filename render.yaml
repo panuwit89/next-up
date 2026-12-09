@@ -19,6 +19,21 @@ services:
         sync: false
       - key: LINE_USER_ID
         sync: false
+      # Required to use POST /trigger (header x-trigger-token); unset = endpoint disabled.
+      - key: TRIGGER_TOKEN
+        sync: false
+
+      # ---- Dashboard login (Continue with Discord) ----
+      # Reuse the bot's Discord application: add <your-url>/auth/discord/callback
+      # under OAuth2 > Redirects. ALLOWED_DISCORD_IDS = your Discord user id.
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ALLOWED_DISCORD_IDS
+        sync: false
 
       # ---- LLM (OpenAI; set LLM_PROVIDER=gemini + GEMINI_API_KEY to switch back) ----
       - key: LLM_PROVIDER

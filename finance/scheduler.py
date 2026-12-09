@@ -18,6 +18,8 @@ def create_scheduler() -> BackgroundScheduler:
         ),
         id="weekly_company_brief",
         max_instances=1,
+        coalesce=True,
+        misfire_grace_time=3600,  # a restart at 10:00:05 must not drop the weekly brief
         replace_existing=True,
     )
     return scheduler

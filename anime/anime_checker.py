@@ -129,101 +129,84 @@ async def get_seasonal_anime(limit: int = 20):
     return data["Page"]["media"]
 
 async def get_airing_episodes(anime_id: int, offset_minutes: int = 0):
-    now = int(time.time())
+    """Latest aired episode number (after the delay offset), as (episode, None).
+
+    Asks for the newest aired schedule entries. The nested `airingSchedule` field
+    returns the *earliest* 50, so for a show with 50+ episodes it never reached
+    the latest one.
+    """
+    cutoff = int(time.time()) - offset_minutes * 60
 
     gql = """
-    query ($id: Int) {
-        Media(id: $id, type: ANIME) {
-            airingSchedule(notYetAired: false, perPage: 50) {
-                nodes { episode airingAt }
+    query ($id: Int, $cutoff: Int) {
+        Page(perPage: 5) {
+            airingSchedules(mediaId: $id, airingAt_lesser: $cutoff, sort: TIME_DESC) {
+                episode
+                airingAt
             }
         }
     }
     """
-    data = await query_anilist(gql, {"id": anime_id})
+    data = await query_anilist(gql, {"id": anime_id, "cutoff": cutoff})
     if not data:
         return None, None
-    nodes = data["Media"]["airingSchedule"]["nodes"]
 
-    # กรองตอนที่ออกจริงๆ แล้วเท่านั้น
-    aired = [
-        n for n in nodes
-        if n.get("episode") and n.get("airingAt")
-        and n["airingAt"] + (offset_minutes * 60) <= now
-    ]
-
+    aired = [n for n in data["Page"]["airingSchedules"] if n.get("episode") and n.get("airingAt")]
     if not aired:
         return None, None
 
-    latest = max(aired, key=lambda n: n["episode"])
-    return latest["episode"], None
+    return max(n["episode"] for n in aired), None
+
+
+def _latest_aired_episode(media: dict):
+    """Latest aired episode from a Media object, or None.
+
+    nextAiringEpisode - 1 is used because the 50-node airingSchedule holds the
+    earliest episodes, not the latest.
+    """
+    next_ep = (media.get("nextAiringEpisode") or {}).get("episode")
+    if next_ep:
+        return next_ep - 1 or None
+    if media.get("episodes"):
+        return media["episodes"]
+    nodes = [n["episode"] for n in (media.get("airingSchedule") or {}).get("nodes", []) if n.get("episode")]
+    return max(nodes) if nodes else None
+
+
+_MEDIA_EPISODES_QUERY = """
+query ($id: Int) {
+    Media(id: $id, type: ANIME) {
+        id
+        title { romaji english }
+        episodes
+        status
+        coverImage { large }
+        averageScore
+        siteUrl
+        nextAiringEpisode { episode airingAt }
+        airingSchedule(notYetAired: false, perPage: 50) {
+            nodes { episode airingAt }
+        }
+    }
+}
+"""
+
 
 async def get_episode_list(anime_id: int):
-    now = int(time.time())  # unix timestamp ปัจจุบัน
-
-    gql = """
-    query ($id: Int) {
-        Media(id: $id, type: ANIME) {
-            id
-            title { romaji english }
-            episodes
-            status
-            coverImage { large }
-            averageScore
-            siteUrl
-            airingSchedule(
-                notYetAired: false
-                perPage: 50
-            ) {
-                nodes { episode airingAt }
-            }
-        }
-    }
-    """
-    data = await query_anilist(gql, {"id": anime_id})
-    if not data:
+    data = await query_anilist(_MEDIA_EPISODES_QUERY, {"id": anime_id})
+    if not data or not data.get("Media"):
         return None, []
     media = data["Media"]
-    all_nodes = media.get("airingSchedule", {}).get("nodes", [])
 
-    # กรองเฉพาะตอนที่ airingAt น้อยกว่าเวลาปัจจุบัน = ออกไปแล้วจริงๆ
-    aired = [
-        n for n in all_nodes
-        if n.get("episode") and n.get("airingAt") and n["airingAt"] <= now
-    ]
+    latest = _latest_aired_episode(media) or 0
+    return media, [{"episode": n} for n in range(1, latest + 1)]
 
-    return media, aired
 
 async def get_latest_episode(anime_id: int):
-    now = int(time.time())
-
-    gql = """
-    query ($id: Int) {
-        Media(id: $id, type: ANIME) {
-            id
-            title { romaji english }
-            episodes
-            status
-            coverImage { large }
-            averageScore
-            siteUrl
-            airingSchedule(notYetAired: false, perPage: 50) {
-                nodes { episode airingAt }
-            }
-        }
-    }
-    """
-    data = await query_anilist(gql, {"id": anime_id})
-    if not data:
+    data = await query_anilist(_MEDIA_EPISODES_QUERY, {"id": anime_id})
+    if not data or not data.get("Media"):
         return None
     media = data["Media"]
-
-    all_nodes = media.get("airingSchedule", {}).get("nodes", [])
-    aired = [
-        n for n in all_nodes
-        if n.get("episode") and n.get("airingAt") and n["airingAt"] <= now
-    ]
-    latest_ep = max(aired, key=lambda n: n["episode"])["episode"] if aired else None
 
     return {
         "title": media["title"]["romaji"],
@@ -231,5 +214,5 @@ async def get_latest_episode(anime_id: int):
         "image": media["coverImage"]["large"],
         "url": media.get("siteUrl"),
         "score": media.get("averageScore"),
-        "latest_episode": latest_ep,
+        "latest_episode": _latest_aired_episode(media),
     }

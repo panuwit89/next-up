@@ -1,5 +1,7 @@
-import { ChartLineUp, MonitorPlay } from "@phosphor-icons/react";
+import { ChartLineUp, MonitorPlay, SignOut } from "@phosphor-icons/react";
 
+import LoginPage from "./auth/LoginPage.jsx";
+import { SessionProvider, useSession } from "./auth/Session.jsx";
 import AnimePage from "./anime/AnimePage.jsx";
 import FinancePage from "./finance/FinancePage.jsx";
 import Logo from "./components/Logo.jsx";
@@ -21,6 +23,49 @@ const TABS = [
  * back button behaves.
  */
 export default function App() {
+  return (
+    <SessionProvider>
+      <Gate />
+    </SessionProvider>
+  );
+}
+
+function Gate() {
+  const { status } = useSession();
+  if (status === "loading") return <div className="min-h-dvh" aria-busy="true" />;
+  if (status === "anon") return <LoginPage appName={APP_NAME} />;
+  return <Dashboard />;
+}
+
+function UserBadge() {
+  const { user, logout } = useSession();
+  return (
+    <div className="ml-auto flex items-center gap-2">
+      {user.avatar ? (
+        <img src={user.avatar} alt="" width={28} height={28} className="h-7 w-7 rounded-full" />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-3 text-xs font-semibold text-fg"
+        >
+          {user.name.slice(0, 1).toUpperCase()}
+        </span>
+      )}
+      <span className="hidden max-w-32 truncate text-sm text-fg-muted sm:inline">{user.name}</span>
+      <button
+        type="button"
+        onClick={logout}
+        aria-label="Sign out"
+        title="Sign out"
+        className="touch-target flex h-9 w-9 cursor-pointer items-center justify-center rounded-control text-fg-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-fg"
+      >
+        <SignOut size={18} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function Dashboard() {
   const { tab, param, navigate } = useRoute();
 
   return (
@@ -79,6 +124,8 @@ export default function App() {
                 );
               })}
             </nav>
+
+            <UserBadge />
           </div>
         </header>
 

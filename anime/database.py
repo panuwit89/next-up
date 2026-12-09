@@ -12,7 +12,7 @@ MONGO_URI = (os.getenv("MONGO_URI") or "").strip().strip("\"'").strip()
 if not MONGO_URI:
     raise ValueError("ไม่พบ MONGO_URI ในไฟล์ .env หรือ Environment Variables")
 
-client = MongoClient(MONGO_URI)
+client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
 
 # ตั้งชื่อ Database และ Collection
 db = client["anime_bot_db"]

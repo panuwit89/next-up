@@ -34,6 +34,16 @@ class Settings(BaseSettings):
 
     NEWSAPI_KEY: str = ""
 
+    # Shared secret for POST /trigger (header x-trigger-token). Empty = endpoint disabled.
+    TRIGGER_TOKEN: str = ""
+
+    # Dashboard login ("Continue with Discord"). Only ALLOWED_DISCORD_IDS may sign in;
+    # empty means nobody can. SESSION_SECRET signs the login cookie.
+    DISCORD_CLIENT_ID: str = ""
+    DISCORD_CLIENT_SECRET: str = ""
+    SESSION_SECRET: str = ""
+    ALLOWED_DISCORD_IDS: str = ""
+
     # Price fallback. Yahoo's chart endpoint blocks Render's shared egress IPs
     # with HTTP 429, so a keyed provider is required in production.
     TWELVEDATA_API_KEY: str = ""
@@ -60,6 +70,9 @@ class Settings(BaseSettings):
         "GOOGLE_API_KEY",
         "NEWSAPI_KEY",
         "TWELVEDATA_API_KEY",
+        "TRIGGER_TOKEN",
+        "DISCORD_CLIENT_SECRET",
+        "SESSION_SECRET",
         mode="before",
     )
     @classmethod
@@ -93,6 +106,19 @@ class Settings(BaseSettings):
             if symbol not in symbols:
                 symbols.append(symbol)
         return symbols
+
+    @property
+    def allowed_discord_ids(self) -> set[str]:
+        return {item.strip() for item in self.ALLOWED_DISCORD_IDS.split(",") if item.strip()}
+
+    @property
+    def auth_configured(self) -> bool:
+        return bool(
+            self.DISCORD_CLIENT_ID
+            and self.DISCORD_CLIENT_SECRET
+            and self.SESSION_SECRET
+            and self.allowed_discord_ids
+        )
 
     @property
     def normalized_llm_provider(self) -> str:
