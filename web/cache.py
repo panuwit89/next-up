@@ -8,6 +8,7 @@ page view makes the dashboard feel broken.
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
@@ -75,6 +76,6 @@ def cached(key: str, ttl_seconds: int, producer: Callable[[], Any]) -> Any:
 def cache_invalidate(prefix: str) -> None:
     """Drop every entry whose key starts with `prefix`."""
     try:
-        cache_entries.delete_many({"key": {"$regex": f"^{prefix}"}})
+        cache_entries.delete_many({"key": {"$regex": f"^{re.escape(prefix)}"}})
     except PyMongoError:
         logger.warning("Cache invalidate failed for %s*", prefix, exc_info=True)

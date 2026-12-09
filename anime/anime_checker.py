@@ -1,15 +1,31 @@
-import aiohttp
+import logging
 import time
 
+import aiohttp
+
 ANILIST_URL = "https://graphql.anilist.co"
+ANILIST_TIMEOUT = aiohttp.ClientTimeout(total=15)
+
+logger = logging.getLogger("anime.anilist")
+
+
+class AniListError(RuntimeError):
+    """AniList could not be reached or refused the request (not "no results")."""
+
 
 async def query_anilist(query: str, variables: dict):
-    async with aiohttp.ClientSession() as session:
-        async with session.post(ANILIST_URL, json={"query": query, "variables": variables}) as resp:
-            if resp.status != 200:
-                return None
-            data = await resp.json()
-            return data.get("data")
+    """Returns the `data` payload, or None on any failure (which is logged)."""
+    try:
+        async with aiohttp.ClientSession(timeout=ANILIST_TIMEOUT) as session:
+            async with session.post(ANILIST_URL, json={"query": query, "variables": variables}) as resp:
+                if resp.status != 200:
+                    logger.warning("AniList answered HTTP %s", resp.status)
+                    return None
+                data = await resp.json()
+                return data.get("data")
+    except (aiohttp.ClientError, TimeoutError) as exc:
+        logger.warning("AniList request failed: %s", exc)
+        return None
 
 async def search_anime(query: str):
     gql = """
@@ -130,6 +146,7 @@ async def get_seasonal_anime(limit: int = 20):
 
 async def get_airing_episodes(anime_id: int, offset_minutes: int = 0):
     """Latest aired episode number (after the delay offset), as (episode, None).
+    Raises AniListError when AniList cannot be reached.
 
     Asks for the newest aired schedule entries. The nested `airingSchedule` field
     returns the *earliest* 50, so for a show with 50+ episodes it never reached
@@ -149,7 +166,8 @@ async def get_airing_episodes(anime_id: int, offset_minutes: int = 0):
     """
     data = await query_anilist(gql, {"id": anime_id, "cutoff": cutoff})
     if not data:
-        return None, None
+        # Not "no episodes yet": callers must not record that as a fact.
+        raise AniListError(f"AniList lookup failed for anime {anime_id}")
 
     aired = [n for n in data["Page"]["airingSchedules"] if n.get("episode") and n.get("airingAt")]
     if not aired:

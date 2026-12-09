@@ -136,11 +136,15 @@ async def subscribe_anime(payload: SubscribeRequest) -> dict[str, Any]:
         title = payload.title or found["title"]
         guild_id, channel_id = _default_target()
 
+        # Look the aired episode up BEFORE saving: if AniList is down this raises
+        # (-> 502) and nothing is subscribed, instead of saving an empty last_episode
+        # that would announce an old episode on the next check.
+        latest_episode, _ = await get_airing_episodes(payload.anime_id)
+
         await run_in_threadpool(db_subscribe, guild_id, channel_id, payload.anime_id, title)
 
         # Match the Discord flow: record the already-aired episode so subscribing
         # doesn't immediately fire a notification for an episode released earlier.
-        latest_episode, _ = await get_airing_episodes(payload.anime_id)
         if latest_episode:
             await run_in_threadpool(update_last_episode, guild_id, payload.anime_id, latest_episode)
 

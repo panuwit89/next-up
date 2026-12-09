@@ -7,6 +7,7 @@ requests a day, and yfinance's `.info` call is slow.
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from finance.services.market_data import get_chart
@@ -48,20 +49,22 @@ CACHE_TTL_NEWS_ERROR = 600
 
 
 def fetch_dashboard(symbols: list[str]) -> list[dict[str, Any]]:
-    rows = []
-    for symbol in symbols:
-        try:
-            rows.append(_dashboard_row(symbol))
-        except Exception as exc:
-            logger.warning("Dashboard row failed for %s: %s", symbol, exc)
-            rows.append(
-                {
-                    "symbol": symbol,
-                    "company_name": company_name_for_symbol(symbol),
-                    "error": str(exc),
-                }
-            )
-    return rows
+    # A cold cache costs one provider call per symbol; run a few at once so the
+    # first page load isn't N sequential round trips. map() keeps the order.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return list(pool.map(_row_or_error, symbols))
+
+
+def _row_or_error(symbol: str) -> dict[str, Any]:
+    try:
+        return _dashboard_row(symbol)
+    except Exception as exc:
+        logger.warning("Dashboard row failed for %s: %s", symbol, exc)
+        return {
+            "symbol": symbol,
+            "company_name": company_name_for_symbol(symbol),
+            "error": str(exc),
+        }
 
 
 def _dashboard_row(symbol: str) -> dict[str, Any]:

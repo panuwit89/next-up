@@ -12,7 +12,7 @@ from anime.database import (
     update_last_episode, get_guild_subscriptions,
     set_offset, get_offset
 )
-from anime.anime_checker import search_anime, get_latest_episode, get_airing_episodes, get_seasonal_anime, get_episode_list, get_anime_by_id, get_next_airing_episode
+from anime.anime_checker import AniListError, search_anime, get_latest_episode, get_airing_episodes, get_seasonal_anime, get_episode_list, get_anime_by_id, get_next_airing_episode
 
 load_dotenv()
 
@@ -50,7 +50,11 @@ async def cmd_subscribe(interaction: discord.Interaction, query: str = None, ani
             return
 
         title = anime.get("title", {}).get("romaji", "Unknown")
-        ep_num, ep_title = await get_airing_episodes(anime_id)
+        try:
+            ep_num, ep_title = await get_airing_episodes(anime_id)
+        except AniListError:
+            await interaction.followup.send("❌ AniList ไม่ตอบสนอง ลองใหม่อีกครั้งนะครับ")
+            return
 
         await asyncio.to_thread(
             subscribe,
@@ -109,7 +113,13 @@ async def cmd_subscribe(interaction: discord.Interaction, query: str = None, ani
             selected = next((a for a in results if a["id"] == selected_id), None)
             title = selected["title"]["romaji"] if selected else "Unknown"
 
-            ep_num, ep_title = await get_airing_episodes(selected_id)
+            try:
+                ep_num, ep_title = await get_airing_episodes(selected_id)
+            except AniListError:
+                await select_interaction.response.send_message(
+                    "❌ AniList ไม่ตอบสนอง ลองใหม่อีกครั้งนะครับ", ephemeral=True
+                )
+                return
 
             await asyncio.to_thread(
             subscribe,
@@ -166,7 +176,10 @@ async def cmd_list(interaction: discord.Interaction):
     for sub in subs:
         ep = sub.get("last_episode", "?")
         offset = await asyncio.to_thread(get_offset, str(interaction.guild_id), sub["anime_id"])
-        latest_ep, _ = await get_airing_episodes(sub["anime_id"], offset)
+        try:
+            latest_ep, _ = await get_airing_episodes(sub["anime_id"], offset)
+        except AniListError:
+            latest_ep = None
 
         if latest_ep and (ep == "?" or ep is None or latest_ep > ep):
             await asyncio.to_thread(update_last_episode, str(interaction.guild_id), sub["anime_id"], latest_ep)

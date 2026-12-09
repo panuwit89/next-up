@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from finance.services.symbols import resolve_stock_symbol
 from finance.watchlist import add_symbol, get_watchlist_symbols, remove_symbol
 from web.cache import cache_invalidate
 from web.stock_service import RANGE_INTERVALS, fetch_dashboard, fetch_detail, fetch_symbol_news
@@ -37,6 +38,8 @@ async def add_stock(payload: AddSymbolRequest) -> dict[str, Any]:
 @router.delete("/{symbol}")
 async def remove_stock(symbol: str) -> dict[str, Any]:
     try:
+        # "nvidia" and "NVDA" are the same stock: use the resolved ticker everywhere.
+        symbol = resolve_stock_symbol(symbol)
         removed = await run_in_threadpool(remove_symbol, symbol)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -44,8 +47,8 @@ async def remove_stock(symbol: str) -> dict[str, Any]:
     if not removed:
         raise HTTPException(status_code=404, detail=f"{symbol} is not in the watchlist.")
 
-    await run_in_threadpool(cache_invalidate, f"chart:{symbol.upper()}")
-    return {"status": "removed", "symbol": symbol.upper()}
+    await run_in_threadpool(cache_invalidate, f"chart:{symbol}:")
+    return {"status": "removed", "symbol": symbol}
 
 
 @router.get("/{symbol}")

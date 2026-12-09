@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import requests
 import yfinance as yf
 
 from finance.config import get_settings
@@ -10,8 +9,6 @@ from finance.services.market_data import get_chart, get_company_name
 from finance.services.symbols import company_name_for_symbol, resolve_stock_symbol, strip_corporate_suffix
 
 
-YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-REQUEST_HEADERS = {"accept": "application/json", "user-agent": "finance-bot/1.0"}
 
 # 3 months of daily candles (~63 trading days). Needed so the 20/50-day moving
 # averages are actually computed over 20/50 points — with the previous "5d"
@@ -127,66 +124,6 @@ def _fetch_one_symbol_from_yfinance(symbol: str) -> dict[str, Any]:
     }
 
 
-def _fetch_one_symbol_from_yahoo_chart(symbol: str) -> dict[str, Any]:
-    response = requests.get(
-        YAHOO_CHART_URL.format(symbol=symbol),
-        params={"range": HISTORY_RANGE, "interval": "1d", "includePrePost": "false"},
-        headers=REQUEST_HEADERS,
-        timeout=10,
-    )
-    response.raise_for_status()
-    payload = response.json()
-
-    chart = payload.get("chart") or {}
-    error = chart.get("error")
-    if error:
-        description = error.get("description") or error.get("code") or "unknown error"
-        raise RuntimeError(description)
-
-    result = (chart.get("result") or [None])[0]
-    if not result:
-        raise RuntimeError(f"No chart result returned for {symbol}.")
-
-    quote = ((result.get("indicators") or {}).get("quote") or [{}])[0]
-    closes = quote.get("close") or []
-    volumes = quote.get("volume") or []
-    meta = result.get("meta") or {}
-
-    latest_index = _latest_value_index(closes)
-    if latest_index is None:
-        regular_price = meta.get("regularMarketPrice")
-        if regular_price is None:
-            raise RuntimeError(f"No closing price returned for {symbol}.")
-        price = float(regular_price)
-        previous_close = _safe_float(meta.get("previousClose"))
-        volume = int(meta.get("regularMarketVolume") or 0)
-    else:
-        price = float(closes[latest_index])
-        previous_index = _latest_value_index(closes[:latest_index])
-        previous_close = (
-            float(closes[previous_index])
-            if previous_index is not None
-            else _safe_float(meta.get("previousClose"))
-        )
-        volume = (
-            int(volumes[latest_index] or 0)
-            if latest_index < len(volumes)
-            else int(meta.get("regularMarketVolume") or 0)
-        )
-
-    change_pct = None
-    if previous_close and previous_close != 0:
-        change_pct = ((price - previous_close) / previous_close) * 100
-
-    return {
-        "symbol": symbol,
-        "price": round(price, 2),
-        "change_pct": round(change_pct, 2) if change_pct is not None else None,
-        "volume": volume,
-        "technical": _technical_snapshot(closes),
-    }
-
-
 def _enrich_quote(quote: dict[str, Any]) -> dict[str, Any]:
     symbol = str(quote.get("symbol") or "")
     enriched = dict(quote)
@@ -287,13 +224,6 @@ def _week_change_pct(price: Any, closes: list[Any]) -> float | None:
     if len(valid_closes) < 6:
         return None
     return _pct_change(price, valid_closes[-6])
-
-
-def _latest_value_index(values: list[Any]) -> int | None:
-    for index in range(len(values) - 1, -1, -1):
-        if values[index] is not None:
-            return index
-    return None
 
 
 def _safe_float(value: Any) -> float | None:
