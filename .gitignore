@@ -3,8 +3,8 @@ __pycache__/
 *.pyc
 .venv/
 
-# Frontend build inputs. Note: `static/` is deliberately NOT ignored — Render's
-# Python runtime has no Node, so the built dashboard must be committed.
+# Frontend build. Render builds static/ on deploy (buildCommand in render.yaml).
+static/
 node_modules/
 frontend/.vite
 

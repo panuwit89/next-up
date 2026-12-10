@@ -3,7 +3,8 @@ services:
     name: combined-bot
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
+    # Node ships with Render's native runtimes; the dashboard build lands in ./static.
+    buildCommand: pip install -r requirements.txt && npm ci --prefix frontend && npm run build --prefix frontend
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     envVars:
       # ---- Anime (Discord) bot ----

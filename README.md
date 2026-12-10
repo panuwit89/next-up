@@ -155,13 +155,13 @@ anime/          Discord bot: commands, episode check, AniList queries, subscript
 finance/        LINE bot: weekly summary, prices, news, AI notes, card layout
 web/            dashboard API: login, anime and stock routes, cache
 frontend/       dashboard source (React + Vite + Tailwind)
-static/         built dashboard
+static/         built dashboard (not in git)
 tests/          pytest
 ```
 
-**Why `static/` is in git:** Render's Python build has no Node, so the dashboard
-is built on your computer. After changing anything in `frontend/`, run
-`cd frontend && npm install && npm run build` and commit `static/`.
+**Dashboard build:** Render builds `frontend/` into `static/` on every deploy
+(see `buildCommand` in `render.yaml`). To run it locally, build it once with
+`cd frontend && npm install && npm run build`.
 
 **Prices:** `finance/services/market_data.py` tries Yahoo first. When Yahoo
 answers "too many requests", it switches to Twelve Data for 30 minutes.
