@@ -12,7 +12,7 @@ from anime.database import (
     update_last_episode, get_guild_subscriptions,
     set_offset, get_offset
 )
-from anime.anime_checker import AniListError, search_anime, get_latest_episode, get_airing_episodes, get_seasonal_anime, get_episode_list, get_anime_by_id, get_next_airing_episode
+from anime.anime_checker import AniListError, search_anime, get_airing_episodes, get_seasonal_anime, get_episode_list, get_anime_by_id, get_next_airing_episode
 
 load_dotenv()
 
@@ -363,7 +363,7 @@ async def check_new_episodes():
             last_ep = sub.get("last_episode")
 
             offset = sub.get("offset_minutes", 0)
-            ep_num, ep_title = await get_airing_episodes(anime_id, offset)
+            ep_num, anime_info = await get_airing_episodes(anime_id, offset)
             if not ep_num:
                 continue
 
@@ -375,18 +375,18 @@ async def check_new_episodes():
                     print(f"⚠️ ไม่พบช่อง {channel_id} สำหรับ {sub['anime_title']} จะลองใหม่รอบหน้า")
                     continue
 
-                anime_info = await get_latest_episode(anime_id)
+                anime_info = anime_info or {}
 
                 embed = discord.Embed(
                     title=f"🎬 {sub['anime_title']} — ตอนที่ {ep_num} ออกแล้ว!",
-                    description=ep_title or "ตอนใหม่เพิ่งอัปโหลดแล้ว!",
+                    description="ตอนใหม่เพิ่งอัปโหลดแล้ว!",
                     color=discord.Color.orange(),
-                    url=anime_info.get("url") if anime_info else None
+                    url=anime_info.get("url")
                 )
 
-                if anime_info and anime_info.get("image"):
+                if anime_info.get("image"):
                     embed.set_thumbnail(url=anime_info["image"])
-                if anime_info and anime_info.get("score"):
+                if anime_info.get("score"):
                     embed.add_field(name="⭐ คะแนน MAL", value=anime_info["score"])
 
                 embed.set_footer(text="ข้อมูลจาก MyAnimeList")

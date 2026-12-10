@@ -89,17 +89,13 @@ def setup_check(monkeypatch, channel):
     sub = {"anime_id": 1, "guild_id": "g", "channel_id": "123", "anime_title": "Show", "last_episode": 4}
 
     async def aired(anime_id, offset=0):
-        return 5, None
-
-    async def info(anime_id):
-        return {"url": None, "image": None, "score": None}
+        return 5, {"url": "https://anilist.co/anime/1", "image": "https://img/1.jpg", "score": 70}
 
     async def no_sleep(_):
         pass
 
     monkeypatch.setattr(bot_mod, "get_subscriptions", lambda: [sub])
     monkeypatch.setattr(bot_mod, "get_airing_episodes", aired)
-    monkeypatch.setattr(bot_mod, "get_latest_episode", info)
     monkeypatch.setattr(bot_mod, "update_last_episode", lambda g, a, e: saved.append(e))
     monkeypatch.setattr(bot_mod.bot, "get_channel", lambda _id: channel)
     monkeypatch.setattr(asyncio, "sleep", no_sleep)
@@ -123,6 +119,71 @@ def test_missing_channel_does_not_mark_episode_seen(monkeypatch):
     saved = setup_check(monkeypatch, None)
     run(bot_mod.check_new_episodes())
     assert saved == []
+
+
+def test_alert_shows_cover_score_and_link(monkeypatch):
+    channel = FakeChannel()
+    setup_check(monkeypatch, channel)
+    sent = []
+    channel.send = lambda *a, **kw: _record(sent, kw)
+    run(bot_mod.check_new_episodes())
+    embed = sent[0]["embed"]
+    assert embed.url == "https://anilist.co/anime/1"
+    assert embed.thumbnail.url == "https://img/1.jpg"
+    assert embed.fields[0].value == "70"
+
+
+async def _record(sent, kw):
+    sent.append(kw)
+
+
+def test_episode_query_returns_card_info(monkeypatch):
+    async def fake(query, variables):
+        media = {"siteUrl": "u", "averageScore": 70, "coverImage": {"large": "i"}}
+        return {"Page": {"airingSchedules": [{"episode": 10, "airingAt": 5, "media": media}]}}
+
+    monkeypatch.setattr(checker, "query_anilist", fake)
+    assert run(checker.get_airing_episodes(1)) == (10, {"url": "u", "image": "i", "score": 70})
+
+
+class FakeResp:
+    def __init__(self, status, headers=None):
+        self.status, self.headers = status, headers or {}
+
+    async def json(self):
+        return {"data": {"ok": True}}
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        pass
+
+
+def test_rate_limit_is_retried_once(monkeypatch):
+    replies = [FakeResp(429, {"Retry-After": "60"}), FakeResp(200)]
+    waits = []
+
+    class FakeSession:
+        def __init__(self, **kw):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            pass
+
+        def post(self, *a, **kw):
+            return replies.pop(0)
+
+    async def fake_sleep(s):
+        waits.append(s)
+
+    monkeypatch.setattr(checker.aiohttp, "ClientSession", FakeSession)
+    monkeypatch.setattr(checker.asyncio, "sleep", fake_sleep)
+    assert run(checker.query_anilist("q", {})) == {"ok": True}
+    assert waits == [checker.MAX_RETRY_WAIT]
 
 
 # ---- dashboard grouping rule ----------------------------------------------
