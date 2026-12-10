@@ -50,6 +50,33 @@ def test_dashboard_keeps_order_and_isolates_failures(monkeypatch):
     assert "error" in rows[1] and "error" not in rows[0]
 
 
+def test_dashboard_row_shares_the_detail_chart_cache_and_carries_currency(monkeypatch):
+    store = {}
+    chart = {"meta": {"currency": "THB"}, "candles": [{"close": 10.0}, {"close": 11.0}]}
+
+    def fake_cached(key, ttl, load):
+        return store.setdefault(key, load())
+
+    monkeypatch.setattr(stock_service, "cached", fake_cached)
+    monkeypatch.setattr(stock_service, "_fetch_chart", lambda *args: chart)
+    monkeypatch.setattr(stock_service, "company_name_for_symbol", lambda symbol: symbol)
+    monkeypatch.setattr(stock_service, "_profile", lambda symbol: {})
+
+    row = stock_service._dashboard_row("PTT.BK")
+    assert row["currency"] == "THB" and row["price"] == 11.0 and row["change_pct"] == 10.0
+    # The 6mo detail view reads the same cache entry and must still get a full chart.
+    assert stock_service.fetch_detail("PTT.BK", "6mo")["currency"] == "THB"
+
+
+def test_dashboard_row_reads_a_candle_list_cached_before_the_shared_chart(monkeypatch):
+    legacy = [{"close": 10.0}, {"close": 11.0}]
+    monkeypatch.setattr(stock_service, "cached", lambda key, ttl, load: legacy)
+    monkeypatch.setattr(stock_service, "company_name_for_symbol", lambda symbol: symbol)
+
+    row = stock_service._dashboard_row("AAPL")
+    assert row["price"] == 11.0 and row["currency"] is None
+
+
 # ---- watchlist seeding ------------------------------------------------------
 
 

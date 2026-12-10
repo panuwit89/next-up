@@ -3,7 +3,7 @@ import { ArrowSquareOut, CaretDown, CaretUp, Newspaper, Trash, X } from "@phosph
 
 import PriceChart from "./PriceChart.jsx";
 import Button from "../components/Button.jsx";
-import { Badge, EmptyState, ErrorState, Skeleton } from "../components/Feedback.jsx";
+import { EmptyState, ErrorState, Skeleton } from "../components/Feedback.jsx";
 import { Drawer, useOverlayClose } from "../components/Overlay.jsx";
 import { getStockDetail, getStockNews } from "../lib/api.js";
 import { useAsync } from "../lib/hooks.js";
@@ -55,25 +55,31 @@ export default function StockDrawer({ symbol, onClose, onRemove }) {
 
   return (
     <Drawer open onClose={onClose} label={`${symbol} details`}>
-      <header className="flex items-start gap-3 border-b border-line px-5 py-4">
+      <header className="flex items-start gap-3 border-b border-line px-6 py-4">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="tabular text-lg font-semibold tracking-tight text-fg">{symbol}</h2>
-            {data?.exchange ? <Badge>{data.exchange}</Badge> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-lg font-medium text-fg">{symbol}</h2>
             {data?.market_state ? (
-              <Badge tone={data.market_state === "REGULAR" ? "up" : "neutral"}>
+              <span className="flex items-center gap-2 text-xs text-fg-muted">
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    data.market_state === "REGULAR" ? "bg-up" : "bg-fg-subtle"
+                  }`}
+                />
                 {MARKET_STATE_LABELS[data.market_state] ?? data.market_state}
-              </Badge>
+              </span>
             ) : null}
           </div>
-          <p className="mt-0.5 truncate text-sm text-fg-muted">
+          <p className="mt-1 truncate text-sm text-fg-muted">
             {data?.company_name ?? <span className="opacity-0">placeholder</span>}
+            {data?.exchange ? <span className="text-fg-subtle"> · {data.exchange}</span> : null}
           </p>
         </div>
         <CloseButton />
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6">
         {detail.loading ? (
           <DetailSkeleton />
         ) : detail.error ? (
@@ -81,20 +87,20 @@ export default function StockDrawer({ symbol, onClose, onRemove }) {
         ) : (
           <>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="tabular text-3xl font-semibold tracking-tight text-fg">
+              <span className="tabular text-3xl font-medium text-fg">
                 {formatPrice(data.price, data.currency)}
               </span>
               <span
-                className={`tabular flex items-center gap-0.5 text-sm font-medium ${
+                className={`tabular flex items-center gap-1 text-sm ${
                   positive ? "text-up" : "text-down"
                 }`}
               >
-                <DirectionIcon size={14} weight="fill" aria-hidden="true" />
+                <DirectionIcon size={12} weight="fill" aria-hidden="true" />
                 {formatSigned(data.change)} ({formatPercent(data.change_pct)})
               </span>
-              {data.currency ? (
-                <span className="text-xs text-fg-subtle">{data.currency}</span>
-              ) : null}
+              <span className="text-xs text-fg-subtle">
+                {data.currency ? `${data.currency} · ` : ""}since previous close
+              </span>
             </div>
 
             <div
@@ -112,12 +118,10 @@ export default function StockDrawer({ symbol, onClose, onRemove }) {
                     aria-selected={active}
                     onClick={() => setRange(option.key)}
                     className={[
-                      "tabular cursor-pointer rounded-control px-2.5 py-1.5 text-xs font-semibold",
+                      "h-8 cursor-pointer rounded-control px-3 text-xs font-medium",
                       "transition-colors duration-150",
                       active
-                        ? positive
-                          ? "bg-up/15 text-up"
-                          : "bg-down/15 text-down"
+                        ? "bg-surface-2 text-fg shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
                         : "text-fg-subtle hover:bg-surface-2 hover:text-fg-muted",
                     ].join(" ")}
                   >
@@ -172,7 +176,7 @@ function CloseButton() {
   const requestClose = useOverlayClose();
   return (
     <Button variant="ghost" size="icon" onClick={requestClose} aria-label="Close details">
-      <X size={18} weight="bold" aria-hidden="true" />
+      <X size={16} aria-hidden="true" />
     </Button>
   );
 }
@@ -199,15 +203,15 @@ function Stats({ data }) {
 
   return (
     <section className="mt-6">
-      <h3 className="mb-2 text-sm font-semibold text-fg">Stats</h3>
+      <h3 className="mb-2 text-sm font-medium text-fg">Stats</h3>
       <dl className="grid grid-cols-2 gap-x-6">
         {rows.map(([label, value]) => (
           <div
             key={label}
-            className="flex items-center justify-between border-b border-line py-2 text-sm"
+            className="flex h-10 items-center justify-between border-b border-line text-sm"
           >
             <dt className="text-fg-muted">{label}</dt>
-            <dd className="tabular font-medium text-fg">{value}</dd>
+            <dd className="tabular text-fg">{value}</dd>
           </div>
         ))}
       </dl>
@@ -231,7 +235,7 @@ function formatDividendYield(value) {
 function NewsSection({ news }) {
   return (
     <section className="mt-6">
-      <h3 className="mb-2 text-sm font-semibold text-fg">News</h3>
+      <h3 className="mb-2 text-sm font-medium text-fg">News</h3>
 
       {news.loading ? (
         <ul className="space-y-3">
@@ -261,7 +265,7 @@ function NewsSection({ news }) {
                 className="group -mx-2 flex gap-2 rounded-control px-2 py-2 transition-colors hover:bg-surface-2"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm leading-snug font-medium text-fg group-hover:text-primary-fg">
+                  <p className="text-sm leading-snug text-fg group-hover:text-primary-fg">
                     {article.title}
                   </p>
                   <p className="mt-0.5 text-xs text-fg-subtle">{article.source}</p>

@@ -7,49 +7,53 @@
    radius, shadow, motion curve and type step below is shared.
 --------------------------------------------------------------------------- */
 @theme {
-  /* Surfaces — a 4-step elevation ladder, used in the same order everywhere. */
-  --color-bg: #0a1020;
-  --color-surface: #111a2e;
-  --color-surface-2: #16223c;
-  --color-surface-3: #1d2c4a;
+  /* Surfaces — graphite, a 4-step elevation ladder, used in the same order
+     everywhere. Neutral on purpose: covers, prices and charts carry the colour. */
+  --color-bg: #141415;
+  --color-surface: #19191b;
+  --color-surface-2: #232325;
+  --color-surface-3: #2c2c2f;
 
-  /* Text — three tiers, all verified >= 4.5:1 against --color-surface. */
-  --color-fg: #f1f5f9; /* 15.4:1 */
-  --color-fg-muted: #a3b0c2; /*  7.8:1 */
-  --color-fg-subtle: #7d8ba3; /*  4.9:1 */
+  /* Contrast below is measured on --color-surface-2 (hovered rows), the worst case. */
+  --color-fg: #ededed; /* 13.4:1 */
+  --color-fg-muted: #a1a1a6; /*  6.1:1 */
+  --color-fg-subtle: #8e8e94; /*  4.8:1 */
 
   /* Borders — the low one is a hairline, the strong one marks focus/selection. */
-  --color-line: rgba(255, 255, 255, 0.08);
-  --color-line-strong: rgba(255, 255, 255, 0.16);
+  --color-line: rgba(237, 237, 237, 0.08);
+  --color-line-strong: rgba(237, 237, 237, 0.16);
 
-  /* Brand — fill vs. on-dark text are deliberately different shades. */
-  --color-primary: #2563eb; /* button fills; 8.7:1 with white text */
+  /* Accent — cobalt, used rarely: the selected tab, focus, the logo.
+     Primary buttons are off-white (--color-fg) instead. */
+  --color-primary: #2563eb; /* fills with white text; 5.2:1 */
   --color-primary-hover: #1d4ed8;
-  --color-primary-fg: #60a5fa; /* links + accents on dark; 5.9:1 */
-  --color-ring: #3b82f6;
+  --color-primary-fg: #7aa2f7; /* accent as ink on dark; 6.2:1 */
+  --color-ring: #7aa2f7;
 
   /* Semantic — market direction and destructive actions.
      Always paired with an icon or sign so meaning is never colour-only. */
-  --color-up: #34d399; /* 8.9:1 */
-  --color-down: #f87171; /* 6.2:1 */
-  --color-warn: #fbbf24;
-  --color-danger: #f87171;
+  --color-up: #4cc38a; /* 7.1:1 */
+  --color-down: #eb5a5f; /* 4.6:1 */
+  --color-warn: #e9b949;
+  --color-danger: #eb5a5f;
   --color-danger-fill: #b91c1c;
 
-  /* Type — Fira Sans for prose, Fira Code wherever digits must line up
+  /* Type — Geist for the interface, Geist Mono wherever digits must line up
      (prices, EMA columns, episode numbers, timestamps). */
-  --font-sans: "Fira Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
-  --font-mono: "Fira Code", ui-monospace, "Cascadia Mono", monospace;
+  --font-sans: "Geist", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "Cascadia Mono", monospace;
 
-  /* Radii + shadows — one scale, so a stock row and an anime card feel related. */
+  /* Radii + shadows — one scale, so a stock row and an anime card feel related.
+     On dark, depth comes from surface steps; shadows are for floating layers only. */
   --radius-card: 0.75rem;
   --radius-control: 0.5rem;
 
   --shadow-raise: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.25);
   --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.6);
 
-  /* Motion — micro-interactions 160ms, overlays 220ms in / 140ms out. */
-  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Motion — one curve for everything that enters or responds; exits ease in
+     so they get out of the way. Micro 150ms, overlays 220ms in / 140ms out. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-soft: cubic-bezier(0.4, 0, 1, 1);
 }
 
@@ -79,7 +83,6 @@
   input[type="number"] {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
   }
 
   /* One focus treatment for the whole app. Never removed — only restyled. */
@@ -102,7 +105,7 @@
     border: 2px solid var(--color-bg);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #2a3d63;
+    background: #3a3a3e;
   }
 }
 
@@ -242,10 +245,10 @@
   }
 
   .animate-flash-up {
-    animation: flash-up 900ms ease-out;
+    animation: flash-up 900ms var(--ease-out-soft);
   }
   .animate-flash-down {
-    animation: flash-down 900ms ease-out;
+    animation: flash-down 900ms var(--ease-out-soft);
   }
 
   /* Dense on a mouse, thumb-friendly on a touch screen. */

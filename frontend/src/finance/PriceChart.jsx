@@ -22,10 +22,12 @@ const VOLUME_BOTTOM = 282;
 const AXIS_Y = 296;
 const PAD_X = 6;
 
+// Neutral steps, told apart by dash pattern: the price line is the only colour
+// in the chart, so it always leads.
 const EMA_SERIES = [
-  { key: "week_1", span: 5, label: "EMA 5", color: "#fbbf24" },
-  { key: "week_2", span: 10, label: "EMA 10", color: "#a78bfa" },
-  { key: "month_1", span: 21, label: "EMA 21", color: "#38bdf8" },
+  { key: "week_1", span: 5, label: "EMA 5", color: "#d4d4d8" },
+  { key: "week_2", span: 10, label: "EMA 10", color: "#a1a1a6" },
+  { key: "month_1", span: 21, label: "EMA 21", color: "#76767c" },
 ];
 
 /** Same recurrence as `web/stock_service.py::_ema`, kept as a series. */
@@ -188,7 +190,7 @@ export default function PriceChart({
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={stroke} stopOpacity="0.26" />
+            <stop offset="0%" stopColor={stroke} stopOpacity="0.2" />
             <stop offset="100%" stopColor={stroke} stopOpacity="0" />
           </linearGradient>
         </defs>
@@ -212,9 +214,9 @@ export default function PriceChart({
               textAnchor="end"
               className="tabular"
               fill="var(--color-fg-subtle)"
-              fontSize="10"
+              fontSize="11"
             >
-              prev {formatPrice(previousClose, currency)}
+              Prev close {formatPrice(previousClose, currency)}
             </text>
           </>
         ) : null}
@@ -253,12 +255,12 @@ export default function PriceChart({
           ) : null,
         )}
 
-        {/* Volume histogram, tinted per bar by that bar's own direction. */}
+        {/* Volume histogram: neutral, so it never competes with the price line;
+            the bar under the crosshair takes the line's colour. */}
         <g key={`volume-${drawKey}`} className="animate-bar-grow">
           {candles.map((candle, index) => {
             const height =
               ((candle.volume ?? 0) / model.maxVolume) * (VOLUME_BOTTOM - VOLUME_TOP);
-            const rising = index === 0 || candle.close >= candles[index - 1].close;
             return (
               <rect
                 key={candle.timestamp}
@@ -266,8 +268,8 @@ export default function PriceChart({
                 y={VOLUME_BOTTOM - height}
                 width={model.barWidth}
                 height={Math.max(0, height)}
-                fill={rising ? "var(--color-up)" : "var(--color-down)"}
-                opacity={cursor === index ? 0.85 : 0.32}
+                fill={cursor === index ? stroke : "var(--color-fg-subtle)"}
+                opacity={cursor === index ? 0.85 : 0.3}
               />
             );
           })}
@@ -281,7 +283,7 @@ export default function PriceChart({
             textAnchor="middle"
             className="tabular"
             fill="var(--color-fg-subtle)"
-            fontSize="10"
+            fontSize="11"
           >
             {intraday ? formatTime(tick.timestamp) : formatDateTime(tick.timestamp).split(",")[0]}
           </text>
@@ -311,12 +313,12 @@ export default function PriceChart({
 
       {active ? (
         <div
-          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-control border border-line-strong bg-surface-2/95 px-2.5 py-1.5 shadow-overlay backdrop-blur"
+          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-control border border-line-strong bg-surface-2 px-3 py-2 shadow-overlay"
           style={{
             left: `${Math.min(Math.max(model.xAt(cursor), 70), width - 70)}px`,
           }}
         >
-          <p className="tabular text-sm font-semibold text-fg">
+          <p className="tabular text-sm font-medium text-fg">
             {formatPrice(active.close, currency)}
           </p>
           <p className="tabular mt-0.5 text-[11px] whitespace-nowrap text-fg-muted">
@@ -333,7 +335,7 @@ export default function PriceChart({
       {model.emaPaths.length ? (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
           {model.emaPaths.map((series) => (
-            <span key={series.key} className="flex items-center gap-1.5 text-[11px] text-fg-muted">
+            <span key={series.key} className="flex items-center gap-2 text-xs text-fg-muted">
               <svg width="16" height="6" aria-hidden="true">
                 <line
                   x1="0"

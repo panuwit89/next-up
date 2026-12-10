@@ -120,7 +120,7 @@ function useDialogBehaviour(open, panelRef, onClose) {
 function Scrim({ onClose, closing }) {
   return (
     <div
-      className={`${closing ? "animate-fade-out" : "animate-fade-in"} absolute inset-0 bg-black/65 backdrop-blur-[2px]`}
+      className={`${closing ? "animate-fade-out" : "animate-fade-in"} absolute inset-0 bg-black/70`}
       onClick={onClose}
       aria-hidden="true"
     />
@@ -154,23 +154,23 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
           widths[size],
         ].join(" ")}
       >
-        <header className="flex items-start gap-3 border-b border-line px-5 py-4">
+        <header className="flex items-start gap-3 border-b border-line px-6 py-4">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-semibold text-fg">{title}</h2>
-            {subtitle ? <p className="mt-0.5 text-sm text-fg-muted">{subtitle}</p> : null}
+            <h2 className="truncate text-lg font-medium text-fg">{title}</h2>
+            {subtitle ? <p className="mt-1 text-sm text-fg-muted">{subtitle}</p> : null}
           </div>
           <Button variant="ghost" size="icon" onClick={requestClose} aria-label="Close dialog">
-            <X size={18} weight="bold" aria-hidden="true" />
+            <X size={16} aria-hidden="true" />
           </Button>
         </header>
 
         <OverlayCloseContext.Provider value={requestClose}>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6">
             {children}
           </div>
 
           {footer ? (
-            <footer className="border-t border-line px-5 py-3.5">{footer}</footer>
+            <footer className="border-t border-line px-6 py-3">{footer}</footer>
           ) : null}
         </OverlayCloseContext.Provider>
       </div>

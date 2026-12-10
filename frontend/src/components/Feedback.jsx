@@ -16,7 +16,7 @@ export function EmptyState({ icon: Icon, title, description, action }) {
           <Icon size={24} aria-hidden="true" />
         </span>
       ) : null}
-      <p className="text-sm font-semibold text-fg">{title}</p>
+      <p className="text-sm font-medium text-fg">{title}</p>
       {description ? (
         <p className="mt-1 max-w-sm text-sm text-fg-muted">{description}</p>
       ) : null}
@@ -58,7 +58,7 @@ export function ErrorState({ error, onRetry, compact = false }) {
       <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-danger/15 text-danger">
         <WarningCircle size={24} weight="fill" aria-hidden="true" />
       </span>
-      <p className="text-sm font-semibold text-fg">Could not load this</p>
+      <p className="text-sm font-medium text-fg">Could not load this</p>
       <p className="mt-1 max-w-sm text-sm text-fg-muted">{message}</p>
       {onRetry ? (
         <Button variant="secondary" className="mt-4" onClick={onRetry}>
@@ -67,24 +67,5 @@ export function ErrorState({ error, onRetry, compact = false }) {
         </Button>
       ) : null}
     </div>
-  );
-}
-
-/** Small pill for statuses and counts. */
-export function Badge({ tone = "neutral", children, className = "" }) {
-  const tones = {
-    neutral: "bg-surface-2 text-fg-muted border-line",
-    accent: "bg-primary/15 text-primary-fg border-primary/25",
-    up: "bg-up/15 text-up border-up/25",
-    down: "bg-down/15 text-down border-down/25",
-    warn: "bg-warn/15 text-warn border-warn/25",
-  };
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${tones[tone]} ${className}`}
-    >
-      {children}
-    </span>
   );
 }
