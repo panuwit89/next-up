@@ -90,10 +90,13 @@ async def get_media_batch(anime_ids: list[int]) -> dict[int, dict]:
         }
     }
     """
-    data = await query_anilist(gql, {"ids": anime_ids[:50]})
-    if not data:
-        raise AniListError("AniList batch lookup failed")
-    return {m["id"]: m for m in data["Page"]["media"]}
+    media_by_id = {}
+    for start in range(0, len(anime_ids), 50):
+        data = await query_anilist(gql, {"ids": anime_ids[start:start + 50]})
+        if not data:
+            raise AniListError("AniList batch lookup failed")
+        media_by_id.update({m["id"]: m for m in data["Page"]["media"]})
+    return media_by_id
 
 async def get_seasonal_anime(limit: int = 20):
     gql = """

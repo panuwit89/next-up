@@ -252,3 +252,26 @@ def test_search_reports_anilist_outage_instead_of_no_results(monkeypatch):
     monkeypatch.setattr(service, "query_anilist", down)
     with pytest.raises(checker.AniListError):
         run(service.search_anime_catalog("123"))
+
+
+def test_list_splits_many_shows_into_several_embeds(monkeypatch):
+    subs = [{"anime_id": i, "anime_title": f"Show {i}", "channel_id": "1", "last_episode": 1} for i in range(26)]
+    sent = []
+
+    class Followup:
+        async def send(self, *a, **kw):
+            sent.append(kw["embed"])
+
+    class Response:
+        async def defer(self):
+            pass
+
+    interaction = type("I", (), {"guild_id": 1, "response": Response(), "followup": Followup()})()
+
+    async def batch(ids):
+        return {}
+
+    monkeypatch.setattr(bot_mod, "get_guild_subscriptions", lambda g: subs)
+    monkeypatch.setattr(bot_mod, "get_media_batch", batch)
+    run(bot_mod.cmd_list.callback(interaction))
+    assert [len(e.fields) for e in sent] == [10, 10, 6]  # Discord rejects more than 25 fields

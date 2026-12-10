@@ -24,6 +24,9 @@ last_scheduler_started_at = None
 last_episode_check_started_at = None
 last_episode_check_finished_at = None
 last_episode_check_error = None
+LIST_PAGE_SIZE = 10
+# AniList allows about 30 requests a minute (its degraded limit); stay under it.
+ANILIST_REQUEST_GAP_SECONDS = 2.1
 
 def format_airing_time(airing_at: int, offset_minutes: int = 0) -> str:
     airing_time = datetime.datetime.fromtimestamp(
@@ -164,17 +167,13 @@ async def cmd_list(interaction: discord.Interaction):
         await interaction.followup.send("📋 ยังไม่ได้ติดตามอนิเมะเรื่องใด ใช้ `/subscribe` เพื่อเริ่มต้น")
         return
 
-    embed = discord.Embed(
-        title="📺 อนิเมะที่ติดตามอยู่",
-        color=discord.Color.blue()
-    )
-
     # One AniList request for the whole list: a request per show hit the rate limit.
     try:
         media_by_id = await get_media_batch([sub["anime_id"] for sub in subs])
     except AniListError:
         media_by_id = {}
 
+    fields = []
     for sub in subs:
         ep = sub.get("last_episode", "?")
         offset = sub.get("offset_minutes", 0)
@@ -194,17 +193,23 @@ async def cmd_list(interaction: discord.Interaction):
         else:
             next_str = "ไม่ระบุ"
 
-        embed.add_field(
-            name=sub["anime_title"],
-            value=(
-                f"ID: `{sub['anime_id']}` | ตอนล่าสุด: {ep}\n"
-                f"⏭ ตอนถัดไป: {next_str}\n"
-                f"📢 Channel: <#{sub['channel_id']}>"
-            ),
-            inline=False
-        )
+        fields.append((
+            sub["anime_title"][:256],
+            f"ID: `{sub['anime_id']}` | ตอนล่าสุด: {ep}\n"
+            f"⏭ ตอนถัดไป: {next_str}\n"
+            f"📢 Channel: <#{sub['channel_id']}>",
+        ))
 
-    await interaction.followup.send(embed=embed)
+    # Discord caps an embed at 25 fields and 6000 characters; 10 long titles stay under both.
+    pages = range(0, len(fields), LIST_PAGE_SIZE)
+    for page, start in enumerate(pages, 1):
+        embed = discord.Embed(
+            title="📺 อนิเมะที่ติดตามอยู่" + (f" ({page}/{len(pages)})" if len(pages) > 1 else ""),
+            color=discord.Color.blue()
+        )
+        for name, value in fields[start:start + LIST_PAGE_SIZE]:
+            embed.add_field(name=name, value=value, inline=False)
+        await interaction.followup.send(embed=embed)
 
 @bot.tree.command(name="onair", description="ดูอนิเมะที่กำลังออกอากาศอยู่ตอนนี้")
 @app_commands.describe(limit="จำนวนที่ต้องการแสดง (สูงสุด 25, default 10)")
@@ -354,6 +359,8 @@ async def check_new_episodes():
     subs = await asyncio.to_thread(get_subscriptions)
 
     for sub in subs:
+        # Before the request, so every path (no new episode, missing channel) is paced too.
+        await asyncio.sleep(ANILIST_REQUEST_GAP_SECONDS)
         try:
             anime_id = sub["anime_id"]
             guild_id = sub["guild_id"]
@@ -393,8 +400,6 @@ async def check_new_episodes():
                 # Saved only after a successful send, so a failed send is retried.
                 await asyncio.to_thread(update_last_episode, guild_id, anime_id, ep_num)
                 print(f"✅ แจ้งเตือน {sub['anime_title']} ตอน {ep_num}")
-
-            await asyncio.sleep(1)  # หน่วงเวลาเพื่อไม่ให้ hit rate limit
 
         except Exception as e:
             last_episode_check_error = f"{sub.get('anime_title')}: {e}"
