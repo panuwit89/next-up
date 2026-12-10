@@ -198,6 +198,40 @@
     }
   }
 
+  /* Login page: a slower, farther entrance and a long line draw. Each element
+     sets its own --delay (and --draw for the line length in time). */
+  @keyframes rise-far {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes live {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .animate-rise-far {
+    animation: rise-far 640ms var(--ease-out-soft) var(--delay, 0ms) both;
+  }
+  .animate-draw-slow {
+    stroke-dasharray: 1;
+    animation: draw-line var(--draw, 1200ms) var(--ease-out-soft) var(--delay, 0ms) both;
+  }
+  .animate-fade-slow {
+    animation: fade-in 800ms var(--ease-out-soft) var(--delay, 0ms) both;
+  }
+  /* The board's live dot: it is a ticking clock, so the slow blink is earned. */
+  .animate-live {
+    animation: live 2s ease-in-out infinite;
+  }
+
   @keyframes bar-grow {
     from {
       transform: scaleY(0);
