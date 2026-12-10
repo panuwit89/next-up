@@ -111,10 +111,10 @@ export default function AddAnimeDialog({ trackedIds, onClose, onAdded }) {
                       width={48}
                       height={72}
                       loading="lazy"
-                      className="h-[72px] w-12 shrink-0 rounded border border-line object-cover"
+                      className="h-[72px] w-12 shrink-0 rounded-md border border-line object-cover"
                     />
                   ) : (
-                    <div className="h-[72px] w-12 shrink-0 rounded border border-line bg-surface-2" />
+                    <div className="h-[72px] w-12 shrink-0 rounded-md border border-line bg-surface-2" />
                   )}
 
                   <div className="min-w-0 flex-1">
@@ -129,7 +129,7 @@ export default function AddAnimeDialog({ trackedIds, onClose, onAdded }) {
                       ) : null}
                       {result.score ? (
                         <span className="flex items-center gap-0.5">
-                          <Star size={11} weight="fill" aria-hidden="true" className="text-warn" />
+                          <Star size={12} weight="fill" aria-hidden="true" />
                           <span className="tabular">{result.score}</span>
                         </span>
                       ) : null}
@@ -138,20 +138,21 @@ export default function AddAnimeDialog({ trackedIds, onClose, onAdded }) {
 
                   {tracked ? (
                     <span className="flex shrink-0 items-center gap-1 px-2 text-xs font-medium text-up">
-                      <Check size={14} weight="bold" aria-hidden="true" />
+                      <Check size={16} aria-hidden="true" />
                       Tracking
                     </span>
                   ) : (
+                    // Secondary: a list of identical primary buttons has no primary action.
                     <Button
                       size="sm"
-                      variant="primary"
+                      variant="secondary"
                       className="shrink-0"
                       loading={adding === result.anime_id}
                       disabled={adding !== null}
                       onClick={() => add(result)}
                     >
                       {adding === result.anime_id ? null : (
-                        <Plus size={15} weight="bold" aria-hidden="true" />
+                        <Plus size={16} aria-hidden="true" />
                       )}
                       Add
                     </Button>

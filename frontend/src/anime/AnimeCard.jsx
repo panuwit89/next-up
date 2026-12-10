@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import { Check, ImageBroken, WarningCircle } from "@phosphor-icons/react";
 
-import { Badge } from "../components/Feedback.jsx";
 import { formatCountdown } from "../lib/format.js";
 import { adjustedAiringAt } from "./EpisodePicker.jsx";
 
@@ -30,6 +29,9 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
 
   const available = total ?? latest ?? 0;
   const percent = available > 0 ? Math.min(100, (watched / available) * 100) : 0;
+  // Aired but unwatched is the one thing to act on, so it alone takes the accent.
+  const aired = Math.min(available, latest ?? available);
+  const behind = Math.max(0, aired - watched);
   // Show the time the episode actually reaches the user's service, not AniList's.
   const countdown = next ? formatCountdown(adjustedAiringAt(next, offsetMinutes)) : null;
   // Only ever the platform the user actually picked — falling back to the first
@@ -55,7 +57,7 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
         // two-line title in the row would push the shorter cards' covers down.
         "group relative self-start cursor-pointer rounded-card text-left",
         "transition-transform duration-200 ease-out",
-        "hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.985]",
+        "hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]",
       ].join(" ")}
     >
       <div
@@ -72,7 +74,7 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
             alt=""
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+            className="h-full w-full object-cover"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-fg-subtle">
@@ -87,17 +89,20 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
         />
 
         {countdown ? (
-          <span className="absolute top-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-medium text-fg backdrop-blur-sm">
-            EP {next.episode} · <span className="tabular">{countdown}</span>
+          <span className="absolute top-2 left-2 flex h-6 items-center gap-1 rounded-md bg-black/80 px-2 text-xs text-fg">
+            Ep {next.episode}
+            <span className="text-fg-muted">·</span>
+            <span className="tabular">{countdown}</span>
           </span>
         ) : null}
 
-        {unavailable ? (
+        {/* Same corner as the select checkbox, which takes it over in select mode. */}
+        {unavailable && !selectMode ? (
           <span
             className="absolute top-2 right-2 text-warn"
             title="AniList did not return this title"
           >
-            <WarningCircle size={18} weight="fill" aria-hidden="true" />
+            <WarningCircle size={16} weight="fill" aria-hidden="true" />
           </span>
         ) : null}
 
@@ -111,37 +116,32 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
                 : "border-white/70 bg-black/40",
             ].join(" ")}
           >
-            {selected ? <Check size={14} weight="bold" /> : null}
+            {selected ? <Check size={12} weight="bold" /> : null}
           </span>
         ) : null}
 
         <div className="absolute inset-x-0 bottom-0 px-2 pb-2">
-          <div
-            className="h-1 overflow-hidden rounded-full bg-white/20"
-            role="progressbar"
-            aria-valuenow={watched}
-            aria-valuemin={0}
-            aria-valuemax={available || undefined}
-            aria-label={`${watched} of ${available || "unknown"} episodes watched`}
-          >
-            <div
-              className={`h-full rounded-full transition-[width] duration-300 ${
-                percent >= 100 ? "bg-up" : "bg-primary-fg"
-              }`}
-              style={{ width: `${percent}%` }}
-            />
-          </div>
+          <EpisodeTrack
+            watched={watched}
+            aired={aired}
+            available={available}
+            done={complete}
+            className="h-1 bg-white/20"
+            label={`${watched} of ${available || "unknown"} episodes watched${
+              behind ? `, ${behind} to watch` : ""
+            }`}
+          />
         </div>
       </div>
 
       <h3
-        className="mt-2 line-clamp-2 text-[13px] leading-snug font-medium text-fg"
+        className="mt-2 line-clamp-2 text-sm leading-5 font-medium text-fg"
         title={titleEnglish ? `${title} · ${titleEnglish}` : title}
       >
         {title}
       </h3>
 
-      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-fg-subtle">
+      <div className="mt-1 flex items-center gap-1.5 text-xs text-fg-subtle">
         <span className="tabular">
           {watched}/{total ?? "?"}
         </span>
@@ -152,12 +152,46 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
           </>
         ) : null}
         {complete ? (
-          <Badge tone="up" className="ml-auto shrink-0 !px-1.5 !py-0 !text-[10px]">
-            <Check size={10} weight="bold" aria-hidden="true" />
+          <span className="ml-auto flex shrink-0 items-center gap-1 text-up">
+            <Check size={12} weight="bold" aria-hidden="true" />
             Done
-          </Badge>
+          </span>
+        ) : behind ? (
+          <span className="ml-auto shrink-0 text-primary-fg">
+            <span className="tabular">{behind}</span> to watch
+          </span>
         ) : null}
       </div>
     </button>
+  );
+}
+
+/**
+ * Three-part episode bar: watched (neutral), aired but unwatched (accent), not
+ * aired yet (the track). Segments scale with transform, never width, so a
+ * progress change animates on the compositor.
+ */
+export function EpisodeTrack({ watched, aired, available, done, label, className = "" }) {
+  const scale = (value) => (available > 0 ? Math.min(1, value / available) : 0);
+  return (
+    <div
+      className={`relative overflow-hidden rounded-full ${className}`}
+      role="progressbar"
+      aria-valuenow={watched}
+      aria-valuemin={0}
+      aria-valuemax={available || undefined}
+      aria-label={label}
+    >
+      <div
+        className="absolute inset-0 origin-left bg-primary-fg transition-transform duration-300 ease-out-soft"
+        style={{ transform: `scaleX(${scale(aired)})` }}
+      />
+      <div
+        className={`absolute inset-0 origin-left transition-transform duration-300 ease-out-soft ${
+          done ? "bg-up" : "bg-fg"
+        }`}
+        style={{ transform: `scaleX(${scale(watched)})` }}
+      />
+    </div>
   );
 }

@@ -62,10 +62,10 @@ export function ToastProvider({ children }) {
             className={[
               toast.leaving ? "animate-sink-out pointer-events-none" : "animate-rise-in pointer-events-auto",
               "flex max-w-md items-center gap-2.5",
-              "rounded-control border px-3.5 py-2.5 text-sm shadow-overlay backdrop-blur",
+              "rounded-control border px-4 py-3 text-sm shadow-overlay",
               toast.tone === "error"
-                ? "border-danger/40 bg-[#2a1518]/95 text-danger"
-                : "border-line-strong bg-surface-2/95 text-fg",
+                ? "border-danger/40 bg-surface-2 text-danger"
+                : "border-line-strong bg-surface-2 text-fg",
             ].join(" ")}
           >
             {toast.tone === "error" ? (
@@ -86,7 +86,7 @@ export function ToastProvider({ children }) {
                   dismiss(toast.id);
                   toast.action.onClick();
                 }}
-                className="ml-1 shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary/15"
+                className="ml-1 shrink-0 cursor-pointer rounded-md px-2 py-0.5 text-sm font-medium text-primary-fg transition-colors duration-150 hover:bg-primary/15"
               >
                 {toast.action.label}
               </button>

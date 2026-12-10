@@ -10,11 +10,11 @@ import {
 
 import Button from "../components/Button.jsx";
 import Input from "../components/Input.jsx";
-import { Badge } from "../components/Feedback.jsx";
 import { Modal } from "../components/Overlay.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { getPlatforms, setAiringOffset, setPlatform, setWatchedEpisode } from "../lib/api.js";
 import { formatCountdown, formatRelative } from "../lib/format.js";
+import { EpisodeTrack } from "./AnimeCard.jsx";
 
 const PER_PAGE = 25;
 const SAVE_DEBOUNCE_MS = 400;
@@ -116,6 +116,7 @@ export default function EpisodePicker({
   }, [page, available]);
 
   const percent = available > 0 ? Math.round((draft / available) * 100) : 0;
+  const toWatch = Math.max(0, Math.min(available, aired) - draft);
 
   return (
     <Modal
@@ -140,7 +141,7 @@ export default function EpisodePicker({
             </div>
           ) : (
             <Button size="sm" variant="danger" onClick={() => setConfirmRemove(true)}>
-              <Trash size={15} aria-hidden="true" />
+              <Trash size={16} aria-hidden="true" />
               Remove
             </Button>
           )}
@@ -162,40 +163,46 @@ export default function EpisodePicker({
         ) : null}
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
             {item.next_episode ? (
-              <Badge tone="accent">
-                EP {item.next_episode.episode} ·{" "}
-                {formatCountdown(adjustedAiringAt(item.next_episode, item.offset_minutes))}
-              </Badge>
-            ) : null}
-            {item.status ? <Badge>{item.status.replaceAll("_", " ").toLowerCase()}</Badge> : null}
-            {item.latest_episode_at ? (
-              <span className="text-xs text-fg-subtle">
-                latest aired {formatRelative(item.latest_episode_at)}
+              <span className="text-fg">
+                Ep {item.next_episode.episode} in{" "}
+                <span className="tabular">
+                  {formatCountdown(adjustedAiringAt(item.next_episode, item.offset_minutes))}
+                </span>
               </span>
             ) : null}
-          </div>
+            {item.status ? <span>{statusLabel(item.status)}</span> : null}
+            {item.latest_episode_at ? (
+              <span className="text-fg-subtle">Latest aired {formatRelative(item.latest_episode_at)}</span>
+            ) : null}
+          </p>
 
-          <div className="mt-3">
+          <div className="mt-4">
             <div className="flex items-baseline justify-between text-sm">
-              <span className="font-medium text-fg">
+              <span className="text-fg">
                 <span className="tabular">{draft}</span>
                 <span className="text-fg-subtle"> / {available || "?"} episodes</span>
+                {toWatch > 0 ? (
+                  <span className="text-primary-fg">
+                    {" · "}
+                    <span className="tabular">{toWatch}</span> to watch
+                  </span>
+                ) : null}
               </span>
               <span className="tabular text-xs text-fg-muted">{percent}%</span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3">
-              <div
-                className={`h-full rounded-full transition-[width] duration-300 ${
-                  percent >= 100 ? "bg-up" : "bg-primary-fg"
-                }`}
-                style={{ width: `${percent}%` }}
-              />
-            </div>
+            <EpisodeTrack
+              watched={draft}
+              aired={Math.min(available, aired)}
+              available={available}
+              done={!item.next_episode && available > 0 && draft >= available}
+              className="mt-2 h-1.5 bg-surface-3"
+              label={`${draft} of ${available || "unknown"} episodes watched`}
+            />
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" onClick={() => commit(available)} disabled={!available || draft >= available}>
               Mark all watched
             </Button>
@@ -207,17 +214,17 @@ export default function EpisodePicker({
                 href={item.site_url}
                 target="_blank"
                 rel="noreferrer"
-                className="touch-target inline-flex items-center gap-1.5 rounded-control px-3 text-sm font-medium text-primary-fg transition-colors hover:bg-surface-2"
+                className="touch-target inline-flex h-9 items-center gap-2 rounded-control px-3 text-sm font-medium text-fg-muted transition-colors duration-150 hover:bg-surface-2 hover:text-fg"
               >
                 AniList
-                <ArrowSquareOut size={14} aria-hidden="true" />
+                <ArrowSquareOut size={16} aria-hidden="true" />
               </a>
             ) : null}
           </div>
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <PlatformSelect
           item={item}
           onPick={async (value) => {
@@ -247,12 +254,12 @@ export default function EpisodePicker({
         />
       </div>
 
-      <hr className="my-4 border-line" />
+      <hr className="my-6 border-line" />
 
       {available > 0 ? (
         <>
           {pageCount > 1 ? (
-            <div className="mb-3 flex flex-wrap items-center gap-1.5">
+            <div className="mb-3 flex flex-wrap items-center gap-1">
               {Array.from({ length: pageCount }, (_, index) => {
                 const from = index * PER_PAGE + 1;
                 const to = Math.min(available, (index + 1) * PER_PAGE);
@@ -264,11 +271,11 @@ export default function EpisodePicker({
                     onClick={() => setPage(index)}
                     aria-current={active ? "true" : undefined}
                     className={[
-                      "tabular cursor-pointer rounded-control border px-2.5 py-1 text-xs font-medium",
+                      "tabular h-8 cursor-pointer rounded-control px-3 text-xs",
                       "transition-colors duration-150",
                       active
-                        ? "border-primary-fg/40 bg-primary/20 text-primary-fg"
-                        : "border-line bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg",
+                        ? "bg-surface-2 text-fg shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
+                        : "text-fg-subtle hover:bg-surface-2 hover:text-fg-muted",
                     ].join(" ")}
                   >
                     {from}–{to}
@@ -294,22 +301,23 @@ export default function EpisodePicker({
                   onClick={() => commit(episode === draftRef.current ? episode - 1 : episode)}
                   className={[
                     "tabular relative flex h-11 cursor-pointer items-center justify-center rounded-control",
-                    "border text-sm font-medium transition-colors duration-150",
+                    "border text-sm transition-colors duration-150",
                     watched
-                      ? "border-primary bg-primary text-white hover:bg-primary-hover"
+                      ? "border-line bg-surface-3 text-fg hover:border-line-strong"
                       : nextUp
-                        ? "border-primary-fg/50 bg-surface-2 text-primary-fg hover:bg-surface-3"
-                        : "border-line bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg",
-                    notAired && !watched ? "border-dashed opacity-55" : "",
+                        ? "border-primary-fg/60 bg-surface-2 text-primary-fg hover:bg-surface-3"
+                        : notAired
+                          ? "border-dashed border-line-strong text-fg-subtle hover:bg-surface-2"
+                          : "border-line bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg",
                   ].join(" ")}
                 >
                   {episode}
                   {watched ? (
                     <Check
-                      size={10}
+                      size={12}
                       weight="bold"
                       aria-hidden="true"
-                      className="absolute top-1 right-1 opacity-70"
+                      className="absolute top-1 right-1 text-up"
                     />
                   ) : null}
                 </button>
@@ -451,7 +459,7 @@ function PlatformMark({ platform, name }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-line text-xs font-semibold text-white"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-line text-xs font-medium text-white"
       style={{ backgroundColor: platform?.color ?? "var(--color-surface-3)" }}
     >
       {name.charAt(0).toUpperCase()}
@@ -518,11 +526,11 @@ function OffsetControl({ item, onSave }) {
               onClick={() => commit(preset)}
               aria-pressed={saved === preset}
               className={[
-                "tabular cursor-pointer rounded-control border px-2 py-1 text-xs font-medium",
+                "tabular h-8 cursor-pointer rounded-control px-2 text-xs",
                 "transition-colors duration-150",
                 saved === preset
-                  ? "border-primary-fg/40 bg-primary/20 text-primary-fg"
-                  : "border-line bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg",
+                  ? "bg-surface-2 text-fg shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
+                  : "text-fg-subtle hover:bg-surface-2 hover:text-fg-muted",
               ].join(" ")}
             >
               {preset === 0 ? "None" : `+${preset}`}
@@ -533,7 +541,7 @@ function OffsetControl({ item, onSave }) {
 
       <p className="mt-1.5 text-xs text-fg-subtle">
         {saved === 0 ? (
-          "Airs when AniList says. Also used by the Discord bot."
+          "Airs when AniList says. The Discord bot uses the same delay."
         ) : shifted ? (
           <>
             Next episode shifts to <span className="tabular">{formatCountdown(shifted)}</span>.
@@ -548,6 +556,12 @@ function OffsetControl({ item, onSave }) {
   );
 }
 
+/** AniList's enum as a person would say it: NOT_YET_RELEASED → "Not yet released". */
+function statusLabel(status) {
+  const words = status.replaceAll("_", " ").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function SaveStatus({ status }) {
   if (status === "idle") {
     return <span className="text-xs text-fg-subtle">Changes save automatically</span>;
@@ -555,7 +569,7 @@ function SaveStatus({ status }) {
   if (status === "saving") {
     return (
       <span className="flex items-center gap-1.5 text-xs text-fg-muted">
-        <SpinnerGap size={14} className="animate-spin" aria-hidden="true" />
+        <SpinnerGap size={16} className="animate-spin" aria-hidden="true" />
         Saving…
       </span>
     );
@@ -563,14 +577,14 @@ function SaveStatus({ status }) {
   if (status === "error") {
     return (
       <span className="flex items-center gap-1.5 text-xs text-danger">
-        <CloudSlash size={14} weight="fill" aria-hidden="true" />
+        <CloudSlash size={16} aria-hidden="true" />
         Not saved — reverted
       </span>
     );
   }
   return (
-    <span className="flex items-center gap-1.5 text-xs text-up">
-      <CloudCheck size={14} weight="fill" aria-hidden="true" />
+    <span className="flex items-center gap-1.5 text-xs text-fg-muted">
+      <CloudCheck size={16} aria-hidden="true" className="text-up" />
       Saved
     </span>
   );

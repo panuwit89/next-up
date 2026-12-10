@@ -5,16 +5,16 @@ import AddAnimeDialog from "./AddAnimeDialog.jsx";
 import AnimeCard from "./AnimeCard.jsx";
 import EpisodePicker from "./EpisodePicker.jsx";
 import Button from "../components/Button.jsx";
-import { Badge, EmptyState, ErrorState, Skeleton } from "../components/Feedback.jsx";
+import { EmptyState, ErrorState, Skeleton } from "../components/Feedback.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { getAnime, unsubscribeAnime } from "../lib/api.js";
 import { useAsync, useTicker } from "../lib/hooks.js";
 
 const SECTIONS = [
-  { key: "on_air", label: "On Air", hint: "airing now", defaultOpen: true },
+  { key: "on_air", label: "On air", hint: "airing now", defaultOpen: true },
   {
     key: "finished_watching",
-    label: "Catching Up",
+    label: "Catching up",
     hint: "finished airing · still watching",
     defaultOpen: true,
   },
@@ -137,16 +137,18 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
     });
 
   const behindCount = allItems.reduce((total, item) => {
+    // Only aired episodes can be watched; same rule as the card's "to watch".
     const available = item.total_episodes ?? item.latest_episode ?? 0;
-    return total + Math.max(0, available - item.watched_episode);
+    const aired = Math.min(available, item.latest_episode ?? available);
+    return total + Math.max(0, aired - item.watched_episode);
   }, 0);
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-xl font-semibold tracking-tight text-fg">Anime</h1>
-          <p className="mt-0.5 text-sm text-fg-muted">
+          <h1 className="text-2xl font-medium text-fg">Anime</h1>
+          <p className="mt-1 text-sm text-fg-muted">
             {loading ? (
               "Loading your watchlist…"
             ) : (
@@ -155,7 +157,7 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
                 {behindCount > 0 ? (
                   <>
                     {" · "}
-                    <span className="tabular text-primary-fg">{behindCount}</span> episodes behind
+                    <span className="tabular text-primary-fg">{behindCount}</span> episodes to watch
                   </>
                 ) : null}
               </>
@@ -164,7 +166,7 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
         </div>
 
         <Button
-          variant={selectMode ? "primary" : "secondary"}
+          variant="secondary"
           onClick={() => {
             setSelectMode((mode) => !mode);
             setSelected(new Set());
@@ -176,7 +178,7 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
         </Button>
 
         <Button variant="primary" onClick={() => setAddOpen(true)}>
-          <Plus size={16} weight="bold" aria-hidden="true" />
+          <Plus size={16} aria-hidden="true" />
           Add anime
         </Button>
       </div>
@@ -196,7 +198,7 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
               remove([...selected], `Removed ${selected.size} ${selected.size === 1 ? "title" : "titles"}`)
             }
           >
-            <Trash size={15} aria-hidden="true" />
+            <Trash size={16} aria-hidden="true" />
             Remove selected
           </Button>
         </div>
@@ -213,13 +215,13 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
           description="Subscriptions are shared with the Discord bot — anything you add here gets notified there too."
           action={
             <Button variant="primary" onClick={() => setAddOpen(true)}>
-              <Plus size={16} weight="bold" aria-hidden="true" />
+              <Plus size={16} aria-hidden="true" />
               Add your first anime
             </Button>
           }
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {sections.map((section) => (
             <Section
               key={section.key}
@@ -271,17 +273,18 @@ function Section({ section, open, onToggle, selectMode, selected, onActivate }) 
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="group mb-3 flex w-full cursor-pointer items-center gap-2 text-left"
+        className="group mb-4 flex h-8 w-full cursor-pointer items-center gap-2 text-left"
       >
         <CaretRight
           size={16}
-          weight="bold"
           aria-hidden="true"
-          className={`text-fg-subtle transition-transform duration-200 ${open ? "rotate-90" : ""}`}
+          className={`text-fg-subtle transition-transform duration-200 group-hover:text-fg-muted ${
+            open ? "rotate-90" : ""
+          }`}
         />
-        <h2 className="text-sm font-semibold tracking-wide text-fg uppercase">{label}</h2>
-        <Badge>{items.length}</Badge>
-        <span className="hidden text-xs text-fg-subtle sm:inline">{hint}</span>
+        <h2 className="text-base font-medium text-fg">{label}</h2>
+        <span className="tabular text-sm text-fg-subtle">{items.length}</span>
+        <span className="hidden text-xs text-fg-subtle sm:inline">· {hint}</span>
         <span aria-hidden="true" className="ml-2 h-px flex-1 bg-line" />
       </button>
 
@@ -305,16 +308,16 @@ function Section({ section, open, onToggle, selectMode, selected, onActivate }) 
 
 function LoadingGrid() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {[10, 5].map((count, section) => (
         <div key={section}>
-          <Skeleton className="mb-3 h-4 w-40" />
+          <Skeleton className="mb-4 h-8 w-40" />
           <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {Array.from({ length: count }, (_, index) => (
               <div key={index}>
                 <Skeleton className="aspect-[2/3] w-full" />
-                <Skeleton className="mt-2 h-3.5 w-4/5" />
-                <Skeleton className="mt-1.5 h-2.5 w-1/3" />
+                <Skeleton className="mt-2 h-4 w-4/5" />
+                <Skeleton className="mt-1 h-3 w-1/3" />
               </div>
             ))}
           </div>

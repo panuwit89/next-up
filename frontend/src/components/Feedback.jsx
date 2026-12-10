@@ -69,22 +69,3 @@ export function ErrorState({ error, onRetry, compact = false }) {
     </div>
   );
 }
-
-/** Small pill for statuses and counts. */
-export function Badge({ tone = "neutral", children, className = "" }) {
-  const tones = {
-    neutral: "bg-surface-2 text-fg-muted border-line",
-    accent: "bg-primary/15 text-primary-fg border-primary/25",
-    up: "bg-up/15 text-up border-up/25",
-    down: "bg-down/15 text-down border-down/25",
-    warn: "bg-warn/15 text-warn border-warn/25",
-  };
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${tones[tone]} ${className}`}
-    >
-      {children}
-    </span>
-  );
-}

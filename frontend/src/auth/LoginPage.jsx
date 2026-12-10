@@ -16,8 +16,8 @@ export default function LoginPage({ appName }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center px-6 text-center">
       <Logo size={48} />
-      <h1 className="mt-4 text-xl font-semibold tracking-tight text-fg">{appName}</h1>
-      <p className="mt-1 text-sm text-fg-muted">Sign in to see your anime and stocks.</p>
+      <h1 className="mt-4 text-2xl font-medium text-fg">{appName}</h1>
+      <p className="mt-1 text-sm text-fg-muted">Sign in to see your anime and stocks</p>
 
       {message ? (
         <p
@@ -31,9 +31,9 @@ export default function LoginPage({ appName }) {
       {/* A normal link: the whole OAuth round trip is server-side redirects. */}
       <a
         href="/auth/discord/login"
-        className="touch-target mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-sm font-medium text-white shadow-raise transition-colors duration-150 hover:bg-primary-hover"
+        className="touch-target mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-control bg-fg px-4 text-sm font-medium text-bg transition-colors duration-150 hover:bg-white"
       >
-        <DiscordLogo size={20} weight="fill" aria-hidden="true" />
+        <DiscordLogo size={16} weight="fill" aria-hidden="true" />
         Continue with Discord
       </a>
     </main>
