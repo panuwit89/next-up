@@ -224,3 +224,31 @@ def test_subscribe_keeps_offset_and_sets_last_episode_in_one_write(monkeypatch):
     (flt, update), kwargs = calls[0]
     assert update["$setOnInsert"] == {"last_episode": 7, "offset_minutes": 0}
     assert "offset_minutes" not in update["$set"] and kwargs["upsert"] is True
+
+
+def test_long_show_gets_its_latest_air_time(monkeypatch):
+    import web.anime_service as service
+
+    # 1150 episodes: the nested airingSchedule only knows the first 50.
+    media = {"id": 21, "nextAiringEpisode": {"episode": 1151, "airingAt": 900},
+             "airingSchedule": {"nodes": [{"episode": 1, "airingAt": 1}]}}
+
+    async def fake(query, variables):
+        if "airingSchedules" in query:
+            return {"Page": {"airingSchedules": [{"mediaId": 21, "episode": 1150, "airingAt": 800}]}}
+        return {"Page": {"media": [media]}}
+
+    monkeypatch.setattr(service, "query_anilist", fake)
+    fetched = run(service._fetch_media([21]))
+    assert service._latest_aired(fetched[21]) == (1150, 800)
+
+
+def test_search_reports_anilist_outage_instead_of_no_results(monkeypatch):
+    import web.anime_service as service
+
+    async def down(query, variables):
+        return None
+
+    monkeypatch.setattr(service, "query_anilist", down)
+    with pytest.raises(checker.AniListError):
+        run(service.search_anime_catalog("123"))

@@ -128,8 +128,6 @@ which one answered.
 ```
 main.py               FastAPI app. Starts the Discord bot, both schedulers,
                       mounts the API routers and serves the built dashboard.
-setup_db.py           One-off: create collections/indexes, seed the watchlist,
-                      print a report. Only reads `subscriptions`.
 
 anime/                Discord bot — behaviour unchanged from the original project
   bot.py              6 slash commands, 10-minute episode check, health status
@@ -197,8 +195,7 @@ cd frontend && npm install && npm run build
 > re-announce every past episode, and marking a show finished makes it go
 > silent. They stay separate on purpose.
 
-Collections and indexes are created at startup, or ahead of time with
-`python setup_db.py`.
+Collections and indexes are created at startup.
 
 ---
 

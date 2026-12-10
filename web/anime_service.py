@@ -12,12 +12,13 @@ Grouping follows the rule agreed for this dashboard:
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime, timezone
 from typing import Any
 
 from starlette.concurrency import run_in_threadpool
 
-from anime.anime_checker import latest_aired_episode, query_anilist
+from anime.anime_checker import AniListError, latest_aired_episode, query_anilist
 from anime.database import set_offset as db_set_offset
 from web.db import subscriptions, watch_progress
 
@@ -75,6 +76,19 @@ query ($ids: [Int]) {
                 nodes { episode airingAt }
             }
             externalLinks { site url type icon color }
+        }
+    }
+}
+"""
+
+# Newest aired episodes across the tracked shows (one chunk = at most 50 shows).
+RECENT_AIRED_QUERY = """
+query ($ids: [Int], $now: Int) {
+    Page(perPage: 50) {
+        airingSchedules(mediaId_in: $ids, airingAt_lesser: $now, sort: TIME_DESC) {
+            mediaId
+            episode
+            airingAt
         }
     }
 }
@@ -162,6 +176,15 @@ async def _fetch_media(anime_ids: list[int]) -> dict[int, dict[str, Any]]:
             continue
         for media in data.get("Page", {}).get("media", []) or []:
             media_by_id[int(media["id"])] = media
+
+        # `airingSchedule` holds only the first 50 episodes, so a long show's latest one
+        # had no air time and sorted last. Add the newest aired schedule entries.
+        recent = await query_anilist(RECENT_AIRED_QUERY, {"ids": chunk, "now": int(time.time())})
+        for node in ((recent or {}).get("Page") or {}).get("airingSchedules") or []:
+            media = media_by_id.get(node.get("mediaId"))
+            if media is not None:
+                nodes = (media.get("airingSchedule") or {}).get("nodes") or []
+                media["airingSchedule"] = {"nodes": [*nodes, node]}
     return media_by_id
 
 
@@ -273,11 +296,15 @@ async def search_anime_catalog(query: str) -> list[dict[str, Any]]:
 
     if trimmed.isdigit():
         data = await query_anilist(BY_ID_QUERY, {"id": int(trimmed)})
-        media = (data or {}).get("Media")
+        if data is None:
+            raise AniListError("AniList did not answer")  # not "no such anime"
+        media = data.get("Media")
         return [_search_result(media)] if media else []
 
     data = await query_anilist(SEARCH_QUERY, {"search": trimmed})
-    results = (data or {}).get("Page", {}).get("media", []) or []
+    if data is None:
+        raise AniListError("AniList did not answer")
+    results = data.get("Page", {}).get("media", []) or []
     return [_search_result(media) for media in results]
 
 

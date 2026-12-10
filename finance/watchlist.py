@@ -31,6 +31,20 @@ def _collection():
     return stock_watchlist
 
 
+def _meta():
+    from web.db import db
+
+    return db["meta"]
+
+
+SEEDED_MARKER = {"_id": "watchlist_seeded"}
+
+
+def _mark_seeded() -> None:
+    # Once the list was seeded or edited, an empty list means "user removed everything".
+    _meta().update_one(SEEDED_MARKER, {"$set": SEEDED_MARKER}, upsert=True)
+
+
 def get_watchlist_symbols() -> list[str]:
     """Symbols to track. Falls back to the env var if the DB is unreachable."""
     try:
@@ -46,11 +60,12 @@ def get_watchlist_symbols() -> list[str]:
 def _seed_from_env() -> list[str]:
     """Populate an empty collection from STOCK_SYMBOLS the first time we run."""
     seed = get_settings().stock_symbols
-    if not seed:
+    if not seed or _meta().find_one(SEEDED_MARKER):
         return []
 
     for symbol in seed:
         add_symbol(symbol)
+    _mark_seeded()
     logger.info("Seeded stock watchlist from STOCK_SYMBOLS: %s", ", ".join(seed))
     return sorted(seed)
 
@@ -68,4 +83,7 @@ def add_symbol(value: str) -> str:
 
 def remove_symbol(value: str) -> bool:
     symbol = resolve_stock_symbol(value)
-    return _collection().delete_one({"symbol": symbol}).deleted_count > 0
+    removed = _collection().delete_one({"symbol": symbol}).deleted_count > 0
+    if removed:
+        _mark_seeded()
+    return removed

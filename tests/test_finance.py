@@ -48,3 +48,48 @@ def test_dashboard_keeps_order_and_isolates_failures(monkeypatch):
     rows = stock_service.fetch_dashboard(["AAPL", "BAD", "MSFT"])
     assert [r["symbol"] for r in rows] == ["AAPL", "BAD", "MSFT"]
     assert "error" in rows[1] and "error" not in rows[0]
+
+
+# ---- watchlist seeding ------------------------------------------------------
+
+
+class FakeCollection:
+    """Just enough of a Mongo collection for the watchlist (docs keyed by symbol or _id)."""
+
+    def __init__(self):
+        self.docs = {}
+
+    def _key(self, query):
+        return query.get("symbol") or query.get("_id")
+
+    def find(self, query=None, projection=None):
+        return list(self.docs.values())
+
+    def find_one(self, query):
+        return self.docs.get(self._key(query))
+
+    def update_one(self, query, update, upsert=False):
+        doc = self.docs.setdefault(self._key(query), dict(query))
+        doc.update(update.get("$set", {}))
+        doc.update(update.get("$setOnInsert", {}))
+
+    def delete_one(self, query):
+        class Result:
+            deleted_count = 1 if self.docs.pop(self._key(query), None) else 0
+
+        return Result()
+
+
+def test_removing_every_stock_does_not_bring_the_seed_back(monkeypatch):
+    import finance.watchlist as watchlist
+
+    stocks, meta = FakeCollection(), FakeCollection()
+    monkeypatch.setattr(watchlist, "_collection", lambda: stocks)
+    monkeypatch.setattr(watchlist, "_meta", lambda: meta)
+    settings = type("S", (), {"stock_symbols": ["TSM", "NVDA"]})()
+    monkeypatch.setattr(watchlist, "get_settings", lambda: settings)
+
+    assert watchlist.get_watchlist_symbols() == ["NVDA", "TSM"]  # first run seeds
+    watchlist.remove_symbol("NVDA")
+    watchlist.remove_symbol("TSM")
+    assert watchlist.get_watchlist_symbols() == []

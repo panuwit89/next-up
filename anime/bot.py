@@ -12,7 +12,7 @@ from anime.database import (
     update_last_episode, get_guild_subscriptions,
     set_offset, get_offset
 )
-from anime.anime_checker import AniListError, search_anime, get_airing_episodes, get_seasonal_anime, get_episode_list, get_anime_by_id, get_next_airing_episode
+from anime.anime_checker import AniListError, search_anime, get_airing_episodes, get_seasonal_anime, get_episode_list, get_anime_by_id, get_media_batch, latest_aired_episode
 
 load_dotenv()
 
@@ -169,19 +169,23 @@ async def cmd_list(interaction: discord.Interaction):
         color=discord.Color.blue()
     )
 
+    # One AniList request for the whole list: a request per show hit the rate limit.
+    try:
+        media_by_id = await get_media_batch([sub["anime_id"] for sub in subs])
+    except AniListError:
+        media_by_id = {}
+
     for sub in subs:
         ep = sub.get("last_episode", "?")
-        offset = await asyncio.to_thread(get_offset, str(interaction.guild_id), sub["anime_id"])
-        try:
-            latest_ep, _ = await get_airing_episodes(sub["anime_id"], offset)
-        except AniListError:
-            latest_ep = None
+        offset = sub.get("offset_minutes", 0)
+        media = media_by_id.get(sub["anime_id"]) or {}
+        latest_ep = latest_aired_episode(media) if media else None
 
         # Display only: saving here would mark an episode seen before the 10-minute check announces it.
         if latest_ep and (ep == "?" or ep is None or latest_ep > ep):
             ep = latest_ep
 
-        next_ep = await get_next_airing_episode(sub["anime_id"])
+        next_ep = media.get("nextAiringEpisode")
 
         if next_ep:
             day_str = format_airing_time(next_ep["airingAt"], offset)
@@ -247,7 +251,7 @@ async def cmd_onair(interaction: discord.Interaction, limit: int = 10):
 async def cmd_episodes(interaction: discord.Interaction, anime_id: int):
     await interaction.response.defer()
 
-    anime_info, episodes = await get_episode_list(anime_id)
+    anime_info, aired_count = await get_episode_list(anime_id)
 
     if anime_info is None:
         await interaction.followup.send("❌ ไม่พบอนิเมะ ID นี้")
@@ -256,7 +260,6 @@ async def cmd_episodes(interaction: discord.Interaction, anime_id: int):
     title = anime_info.get("title", {}).get("romaji", "Unknown")
     total_ep = anime_info.get("episodes") or "ยังไม่ระบุ"
     status = anime_info.get("status", "")
-    aired_count = len(episodes)
     image = anime_info.get("coverImage", {}).get("large")
     url = anime_info.get("siteUrl")
 
@@ -274,13 +277,8 @@ async def cmd_episodes(interaction: discord.Interaction, anime_id: int):
     embed.add_field(name="ทั้งหมด", value=f"{total_ep} ตอน", inline=True)
 
     # แสดง 5 ตอนล่าสุด
-    if episodes:
-        # เรียงจากมากไปน้อย แล้วเอา 5 ตอนล่าสุด
-        sorted_eps = sorted(episodes, key=lambda e: e["episode"], reverse=True)
-        recent_text = "\n".join(
-            f"ตอน {ep['episode']}"
-            for ep in sorted_eps[:5]
-        )
+    if aired_count:
+        recent_text = "\n".join(f"ตอน {n}" for n in range(aired_count, max(aired_count - 5, 0), -1))
         embed.add_field(name="5 ตอนล่าสุด", value=recent_text, inline=False)
 
     embed.set_footer(text=f"Anime ID: {anime_id} | ใช้ /subscribe เพื่อติดตาม")
@@ -387,9 +385,9 @@ async def check_new_episodes():
                 if anime_info.get("image"):
                     embed.set_thumbnail(url=anime_info["image"])
                 if anime_info.get("score"):
-                    embed.add_field(name="⭐ คะแนน MAL", value=anime_info["score"])
+                    embed.add_field(name="⭐ คะแนน AniList", value=anime_info["score"])
 
-                embed.set_footer(text="ข้อมูลจาก MyAnimeList")
+                embed.set_footer(text="ข้อมูลจาก AniList")
 
                 await channel.send("@here", embed=embed)
                 # Saved only after a successful send, so a failed send is retried.

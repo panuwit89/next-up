@@ -76,63 +76,24 @@ async def get_anime_by_id(anime_id: int):
         return None
     return data["Media"]
 
-async def get_next_airing_episode(anime_id: int):
-    now = int(time.time())
-
+async def get_media_batch(anime_ids: list[int]) -> dict[int, dict]:
+    """Episode info for many shows in one request (AniList caps a page at 50)."""
     gql = """
-    query ($id: Int) {
-        Media(id: $id, type: ANIME) {
-            nextAiringEpisode { episode airingAt }
-            airingSchedule(notYetAired: true, perPage: 10) {
-                nodes { episode airingAt }
+    query ($ids: [Int]) {
+        Page(perPage: 50) {
+            media(id_in: $ids, type: ANIME) {
+                id
+                episodes
+                nextAiringEpisode { episode airingAt }
+                airingSchedule(notYetAired: false, perPage: 50) { nodes { episode airingAt } }
             }
         }
     }
     """
-    data = await query_anilist(gql, {"id": anime_id})
-    if not data or not data.get("Media"):
-        return None
-
-    media = data["Media"]
-    next_ep = media.get("nextAiringEpisode")
-    if next_ep and next_ep.get("episode") and next_ep.get("airingAt"):
-        return next_ep
-
-    nodes = media.get("airingSchedule", {}).get("nodes", [])
-    future = [
-        n for n in nodes
-        if n.get("episode") and n.get("airingAt") and n["airingAt"] > now
-    ]
-    if not future:
-        gql = """
-        query ($id: Int, $now: Int) {
-            Page(perPage: 1) {
-                airingSchedules(
-                    mediaId: $id
-                    airingAt_greater: $now
-                    sort: TIME
-                ) {
-                    episode
-                    airingAt
-                }
-            }
-        }
-        """
-        data = await query_anilist(gql, {"id": anime_id, "now": now})
-        if not data:
-            return None
-
-        schedules = data.get("Page", {}).get("airingSchedules", [])
-        valid_schedules = [
-            s for s in schedules
-            if s.get("episode") and s.get("airingAt")
-        ]
-        if not valid_schedules:
-            return None
-
-        return valid_schedules[0]
-
-    return min(future, key=lambda n: n["airingAt"])
+    data = await query_anilist(gql, {"ids": anime_ids[:50]})
+    if not data:
+        raise AniListError("AniList batch lookup failed")
+    return {m["id"]: m for m in data["Page"]["media"]}
 
 async def get_seasonal_anime(limit: int = 20):
     gql = """
@@ -235,8 +196,6 @@ query ($id: Int) {
 async def get_episode_list(anime_id: int):
     data = await query_anilist(_MEDIA_EPISODES_QUERY, {"id": anime_id})
     if not data or not data.get("Media"):
-        return None, []
+        return None, 0
     media = data["Media"]
-
-    latest = latest_aired_episode(media) or 0
-    return media, [{"episode": n} for n in range(1, latest + 1)]
+    return media, latest_aired_episode(media) or 0
