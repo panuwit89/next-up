@@ -1,308 +1,192 @@
 # NextUp
 
-A personal tracker for the two things I check every day: **which anime episode
-is out**, and **what my stocks did**.
+**Never miss a new anime episode, and get your stock news without opening ten apps.**
 
-The same data reaches me three ways — a Discord bot that pings a channel when an
-episode drops, a LINE bot that sends a weekly market brief written by an LLM, and
-a web dashboard for browsing both. All three are one Python process, deployed as
-a single service.
+NextUp is a personal helper that watches two things for you:
 
-> **Why one process?** Render's free tier allows 750 instance-hours a month.
-> One always-on service uses ~730. Two use ~1,460 and get suspended halfway
-> through the month — which is exactly what happened before these were merged.
+- 📺 **Anime** — it tells your Discord server the moment a new episode of a show you follow is out.
+- 💹 **Stocks** — every Monday morning it sends a short summary of your stocks to LINE.
+- 🖥️ **A dashboard** — one web page where you can see both, and keep track of what you have watched.
 
 ---
 
-## What it does
+## What you get
 
-### 📺 Anime notifications (Discord)
+### 📺 New-episode alerts on Discord
 
-Subscribe to a show and the bot posts to your channel when a new episode airs.
-It polls [AniList](https://anilist.co) every 10 minutes and only announces
-episodes it hasn't announced before.
+Follow a show and forget about it. When a new episode airs, the bot posts in your
+channel with the poster, the score and a link to the show.
 
-| Command | What it does |
+Talk to the bot with these commands:
+
+| Type this | And you get |
 |---|---|
-| `/subscribe <query \| anime_id>` | Search by title and pick from a dropdown, or subscribe by AniList ID |
-| `/unsubscribe <anime_id>` | Stop tracking a show |
-| `/list` | Everything you track, with the next airing time for each |
-| `/onair [limit]` | Currently airing shows, best-rated first |
-| `/episodes <anime_id>` | How many episodes have aired, plus the five most recent |
-| `/setoffset <anime_id> <minutes>` | Delay notifications for shows that reach your streaming service late |
+| `/subscribe` | Follow a show. Type its name and pick it from the list. |
+| `/unsubscribe` | Stop following a show. |
+| `/list` | Every show you follow and when the next episode comes. |
+| `/onair` | Popular shows airing right now. |
+| `/episodes` | How many episodes are out, and the latest five. |
+| `/setoffset` | Your streaming service gets episodes later than Japan? Tell the bot how many minutes late, and it waits before it alerts you. |
 
-**About `/setoffset`:** AniList lists the *Japanese broadcast* time. If a show
-appears on your streaming service an hour later, `/setoffset <id> 60` shifts both
-the notification and the countdown shown everywhere else.
+### 💹 A weekly stock summary on LINE
 
-### 💹 Market brief (LINE)
+Every **Monday at 10:00** (Bangkok time) you get a set of swipeable cards, one per
+stock:
 
-**Every Monday at 10:00** (Asia/Bangkok) the bot pushes a brief covering your
-watchlist. Each entry is built from real data — never generated from memory:
+- the price and how much it moved this week
+- recent company results and what analysts think
+- the latest news about that company
+- a one-line note in Thai that sums it up
 
-- **Prices** — last close, 1-day and 1-week % change, the 20-day range (from
-  the sessions before the latest, so a breakdown shows up as one), 20/50-day
-  moving averages
-- **Fundamentals** — latest quarterly revenue and net income with % change
-- **Analyst view** — consensus rating, mean target, number of analysts
-- **News** — recent headlines for that specific company
+The numbers always come from real market data. AI only writes the short note,
+and if the AI is down you still get the cards with the news headline instead.
 
-It arrives as a **Flex carousel**: an overview card (up/down count and every
-symbol's weekly move), then one swipeable card per stock, biggest movers first,
-with a bar showing where the price sits in its 20-day range and buttons to the
-news story and the dashboard chart.
+Want an update now? Just send the bot a stock name, like `NVDA` or `tsmc`.
 
-The cards are laid out in code from the data above, so every number on them is
-the real figure. An LLM — **OpenAI `gpt-6-luna`** by default, Gemini optionally —
-only writes the one-line Thai note on each card and the overview sentence, as
-JSON — no buy/sell advice, no invented news. It is retried on
-429/5xx, and if it still fails the cards carry the raw headline instead, so a
-brief always arrives.
+### 🖥️ The dashboard
 
-**You can also just message it.** Send `NVDA` or `tsmc` and it replies with a
-brief for that symbol on the spot. Send `id` and it replies with your LINE user
-ID — handy during setup, since that value is needed for scheduled pushes.
+Sign in with your Discord account. Only people you allow can get in.
 
-### 🖥️ Dashboard (web)
-
-Single-user: sign in with Discord (only ids in `ALLOWED_DISCORD_IDS` get in). Two tabs sharing one design system.
-
-**Anime tab** — a poster grid split into three sections:
-
-1. **On Air** — has a next episode scheduled
-2. **Catching Up** — finished airing, still episodes left to watch
-3. **Completed** — finished airing, watched to the end
-
-Click a card to open the episode picker: tap episode *N* to mark everything
-through *N* as watched, tap it again to step back one. Progress saves
-automatically. You can also set which service you actually watch on and adjust
-the airing offset here.
-
-**Finance tab** — a table of prices, % change, and EMA over 5, 10 and 21 trading
-days. Click a row for a drawer with an interactive price chart (1D through Max),
-open/high/low, 52-week range, and company news. Symbols added here also change
-what the Monday LINE brief covers.
+- **Anime tab** — posters of every show you follow, sorted into *On Air*,
+  *Catching Up* and *Completed*. Tap an episode to mark how far you have watched,
+  and pick which service you watch it on.
+- **Finance tab** — your stocks in one table. Tap a stock to see its price
+  chart and news. Stocks you add here also show up in Monday's LINE summary.
 
 ---
 
-## How it fits together
+## Set it up
 
-```
-                    ┌──────────────────────────────┐
-   Discord  ◀──────▶│                              │
-   gateway          │      FastAPI (one process)   │◀──── browser
-                    │                              │
-   LINE     ──────▶ │  /webhook   /api/*   /       │
-   webhook          └───────────────┬──────────────┘
-                                    │
-                    ┌───────────────┴──────────────┐
-                    │  MongoDB Atlas               │
-                    │  AniList · Yahoo · Twelve    │
-                    │  Data · NewsAPI · OpenAI     │
-                    └──────────────────────────────┘
-```
+You need free accounts for:
+[Discord](https://discord.com/developers) (a bot),
+[LINE](https://developers.line.biz) (a Messaging API channel),
+[MongoDB Atlas](https://www.mongodb.com/atlas) (the database),
+[Render](https://render.com) (hosting),
+and API keys from [OpenAI](https://platform.openai.com),
+[NewsAPI](https://newsapi.org) and [Twelve Data](https://twelvedata.com).
 
-The Discord bot holds a WebSocket to Discord's gateway, so it can't run on
-serverless — but it doesn't need an inbound port either. The LINE webhook does.
-FastAPI provides the port, the Discord bot rides along as an asyncio task on the
-same event loop, and two schedulers run alongside: a 10-minute episode check and
-a weekly cron for the brief.
-
-### Provider fallback for prices
-
-Yahoo Finance rate-limits **by IP**, and cloud hosts share egress addresses with
-thousands of other services. In practice every Yahoo request from the deployed
-app returns HTTP 429 while the identical request from a home connection
-succeeds — headers and retries make no difference.
-
-So `finance/services/market_data.py` tries Yahoo, and on a 429 switches to
-**Twelve Data** and stops asking Yahoo for 30 minutes. Local development keeps
-using Yahoo; production settles on the fallback after one failed attempt. Both
-providers are normalised to the same candle shape, so nothing downstream knows
-which one answered.
-
----
-
-## Project layout
-
-```
-main.py               FastAPI app. Starts the Discord bot, both schedulers,
-                      mounts the API routers and serves the built dashboard.
-
-anime/                Discord bot — behaviour unchanged from the original project
-  bot.py              6 slash commands, 10-minute episode check, health status
-  anime_checker.py    AniList GraphQL queries
-  database.py         MongoDB connection + `subscriptions` CRUD
-
-finance/              LINE bot
-  brief.py            fetch prices → fetch news → summarise → send
-  summarizer.py       LLM notes (OpenAI or Gemini, JSON) with retries, raw-headline fallback
-  brief_format.py     lays out the Flex carousel from the quote data
-  scheduler.py        weekly cron (Mon 10:00 Asia/Bangkok)
-  line_client.py      LINE Messaging API wrapper (push, reply, verify signature)
-  watchlist.py        DB-backed stock watchlist
-  config.py           env-driven settings
-  services/
-    market_data.py    price history: Yahoo → Twelve Data fallback
-    stock_quotes.py   quotes + fundamentals + analyst data for the brief
-    news.py           NewsAPI headlines
-    symbols.py        ticker aliases, company names, news query building
-
-web/                  Dashboard API (single user, no auth)
-  routes_anime.py     /api/anime/*
-  routes_stocks.py    /api/stocks/*
-  anime_service.py    AniList batch fetch, grouping, watch progress
-  stock_service.py    EMA, dashboard rows, chart ranges, profile, news
-  cache.py            MongoDB TTL cache
-  db.py               dashboard collections + index creation
-
-frontend/             Vite + React + Tailwind v4 (source)
-  src/index.css       design tokens — the single source of truth for both tabs
-  src/App.jsx         shell: header, tab nav, hash router
-  src/lib/            api.js (fetch wrappers), format.js, hooks.js
-  src/components/     Button, Input, Overlay, Feedback, Toast, Logo
-  src/anime/          AnimePage, AnimeCard, EpisodePicker, AddAnimeDialog
-  src/finance/        FinancePage, StockTable, StockDrawer, PriceChart
-
-static/               Built dashboard — committed on purpose, see below
-```
-
-### Why `static/` is committed
-
-Render's Python runtime has no Node, so the frontend can't be built during
-deploy. It's built locally and the output committed. Re-run after any frontend
-change:
-
-```bash
-cd frontend && npm install && npm run build
-```
-
----
-
-## Data model (MongoDB)
-
-| Collection | Written by | Contents |
-|---|---|---|
-| `subscriptions` | Discord bot | `guild_id`, `channel_id`, `anime_id`, `anime_title`, `last_episode`, `offset_minutes` |
-| `watch_progress` | dashboard | `anime_id`, `watched_episode`, `platform`, `updated_at` |
-| `stock_watchlist` | dashboard | `symbol`, `added_at` |
-| `cache` | dashboard | `key`, `value`, `expires_at` (TTL index) |
-
-> **One rule worth knowing before changing anything here.**
-> `subscriptions.last_episode` means *"the latest episode the bot has already
-> announced"* — it is not watch progress. `watch_progress.watched_episode` is.
-> Merging them breaks the bot in both directions: resetting progress makes it
-> re-announce every past episode, and marking a show finished makes it go
-> silent. They stay separate on purpose.
-
-Collections and indexes are created at startup.
-
----
-
-## API
-
-Single user, no authentication. All JSON.
-
-**Anime** — `GET /api/anime` (grouped list) · `GET /api/anime/search?q=` ·
-`GET /api/anime/platforms` · `POST /api/anime` · `DELETE /api/anime` ·
-`PUT /api/anime/{id}/progress` · `PUT /api/anime/{id}/platform` ·
-`PUT /api/anime/{id}/offset`
-
-**Stocks** — `GET /api/stocks` · `POST /api/stocks` · `DELETE /api/stocks/{symbol}` ·
-`GET /api/stocks/{symbol}?range=` · `GET /api/stocks/{symbol}/news`
-
-**Other** — `GET /health` (uptime pinger) · `GET /health/anime` (bot status) ·
-`POST /webhook` (LINE) · `POST /trigger` (fire the weekly brief manually; needs header `x-trigger-token` = `TRIGGER_TOKEN`)
-
-**Dashboard login** — every `/api/*` route needs a "Continue with Discord" session. Only Discord ids in `ALLOWED_DISCORD_IDS` get in. Setup: in your bot's application at discord.com/developers → OAuth2 → Redirects, add `<your-url>/auth/discord/callback` (locally `http://127.0.0.1:8080/auth/discord/callback`), then set `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `SESSION_SECRET` and `ALLOWED_DISCORD_IDS` (see `.env.example`). For local login, open the built app at `http://127.0.0.1:8080`, not the Vite dev server. Tests: `pip install -r requirements-dev.txt && pytest`.
-
-Interactive docs at `/docs` when running.
-
-EMA windows are trading days: 5, 10, 21. Chart ranges map `1d`→5m, `5d`→30m,
-`1mo`/`6mo`/`ytd`/`1y`→1d, `5y`→1wk, `max`→1mo.
-
----
-
-## Running it
-
-### Setup
+### Run it on your computer
 
 ```bash
 python -m venv .venv
-```
-
-```bash
 .venv/Scripts/python -m pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` and fill it in.
-
-### Start
+Copy `.env.example` to `.env`, fill in your keys, then start it:
 
 ```bash
 .venv/Scripts/python -m uvicorn main:app --reload --port 8080
 ```
 
-Dashboard at `http://localhost:8080`, API docs at `/docs`.
+Open `http://localhost:8080` for the dashboard.
 
-> **Running locally starts the real Discord bot.** With a live `DISCORD_TOKEN`
-> it connects, answers commands and sends notifications — so while a deployed
-> copy is also running you get duplicates. To work on the API or UI only, leave
-> `DISCORD_TOKEN=` empty; everything else still runs.
+> ⚠️ This starts the **real** Discord bot. If your online copy is also running,
+> every alert arrives twice. To work on the dashboard only, leave
+> `DISCORD_TOKEN=` empty.
 
-### Environment variables
+### Put it online (Render, free)
 
-| Variable | Used by |
+1. Create **one** Web Service on Render from this repo. `render.yaml` already has
+   the build and start commands.
+2. Add your keys as environment variables (the list is below).
+3. In the LINE console, set the webhook to `https://<your-app>.onrender.com/webhook`.
+4. In MongoDB Atlas, allow access from anywhere (`0.0.0.0/0`). Render's address changes.
+5. In your Discord application, under **OAuth2 → Redirects**, add
+   `https://<your-app>.onrender.com/auth/discord/callback` so the dashboard login works.
+6. Set up a free uptime pinger (UptimeRobot or cron-job.org) to open
+   `https://<your-app>.onrender.com/health` every 10 minutes.
+
+Step 6 matters: Render's free plan puts the app to sleep after 15 quiet
+minutes, and a sleeping app sends no alerts.
+
+Everything runs as **one** service on purpose. Render's free plan gives about
+750 hours a month, which is enough for one always-on app and not for two.
+
+### Settings
+
+Paste values **without quotes**.
+
+| Setting | What it is |
 |---|---|
-| `DISCORD_TOKEN` | Discord bot |
-| `MONGO_URI` | everything (note: `MONGO_URI`, not `MONGODB_URI`) |
-| `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`, `LINE_USER_ID` | LINE bot |
-| `OPENAI_API_KEY` | brief notes (or `GEMINI_API_KEY` with `LLM_PROVIDER=gemini`) |
-| `NEWSAPI_KEY` | headlines |
-| `TWELVEDATA_API_KEY` | prices — required in production, see the fallback note above |
+| `DISCORD_TOKEN` | Your Discord bot's token |
+| `MONGO_URI` | Your MongoDB connection string |
+| `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | From your LINE channel |
+| `LINE_USER_ID` | Who receives the Monday summary. Don't know it? Send `id` to the LINE bot. |
+| `OPENAI_API_KEY` | Writes the Thai notes (or use `GEMINI_API_KEY` with `LLM_PROVIDER=gemini`) |
+| `NEWSAPI_KEY` | Company news |
+| `TWELVEDATA_API_KEY` | Stock prices (needed online, see the notes) |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | Dashboard login, from the same Discord application |
+| `SESSION_SECRET` | Any long random text. Render makes one for you. |
+| `ALLOWED_DISCORD_IDS` | Discord user ids allowed into the dashboard, comma separated |
 
-Optional: `OPENAI_MODEL` (default `gpt-6-luna`), `OPENAI_REASONING_EFFORT`
-(default `low`), `GEMINI_MODEL`, `SCHEDULE_DAY_OF_WEEK` / `SCHEDULE_HOUR` /
-`SCHEDULE_MINUTE`, `TIMEZONE`, `NEWS_QUERY`, `DASHBOARD_URL` (base URL for the
-cards' chart buttons; on Render `RENDER_EXTERNAL_URL` is used automatically).
-
-`STOCK_SYMBOLS` seeds the watchlist on first run only — after that the database
-is the source of truth. `DISCORD_GUILD_ID` / `DISCORD_CHANNEL_ID` are needed
-only to subscribe from the web while zero subscriptions exist; normally the
-target is copied from an existing one.
-
-Paste values **without quotes**. `python-dotenv` strips them from a `.env` file,
-but a hosting dashboard passes whatever was typed — a quoted key produced a
-production-only 401 once. Settings now strips them defensively.
+Optional: `STOCK_SYMBOLS` (the starting stocks, used only on the very first run),
+`SCHEDULE_DAY_OF_WEEK` / `SCHEDULE_HOUR` / `SCHEDULE_MINUTE` and `TIMEZONE` (when
+the summary is sent), `TRIGGER_TOKEN` (send the summary now with
+`POST /trigger`), `OPENAI_MODEL`. See `.env.example` for all of them.
 
 ---
 
-## Deploying
+## Good to know
 
-1. Push to a repo and create **one** free Web Service on Render.
-2. Build `pip install -r requirements.txt`, start
-   `uvicorn main:app --host 0.0.0.0 --port $PORT`.
-3. Add the environment variables above.
-4. Point the LINE channel webhook at `https://<service>.onrender.com/webhook`.
-5. Allow `0.0.0.0/0` in MongoDB Atlas network access — Render's egress IP isn't static.
-6. Add an uptime pinger (UptimeRobot, cron-job.org) hitting
-   `https://<service>.onrender.com/health` every ~10 minutes.
-
-Step 6 matters: the free tier sleeps a service after 15 minutes without traffic,
-which drops the Discord connection and stops both schedulers.
-
-One always-on service is ~744 hours in a 31-day month against a 750-hour cap.
-It fits, but there's no room for a second free service alongside it.
+- **Show data comes from [AniList](https://anilist.co)**, and AniList limits how
+  often you can ask. With many shows, one check round takes a minute or two.
+- **Some airing shows have no total episode count** on AniList yet. The dashboard
+  then shows how many have aired so far.
+- **Market cap and P/E are often empty online.** Yahoo Finance blocks most
+  cloud servers, so prices come from Twelve Data instead, which doesn't have
+  those two figures.
+- **Free plans have limits**: NewsAPI about 100 requests a day, Twelve Data about
+  800 a day. NextUp saves answers for a while so it stays under them.
 
 ---
 
-## Notes
+## For developers
 
-- **Episode counts** — AniList leaves `episodes` empty for some currently-airing
-  shows. The dashboard falls back to the number aired, so a show can read
-  "5 episodes" while episode 6 is scheduled.
-- **Market cap and P/E** are blank in production: they come from a Yahoo
-  endpoint that the price fallback doesn't cover, and it's rate-limited from
-  cloud IPs like the rest.
-- **Free tier limits worth respecting** — NewsAPI ~100 requests/day, Twelve Data
-  ~800/day and 8/minute. The TTL cache exists mainly to stay under them.
+<details>
+<summary>How the code is organised</summary>
+
+One FastAPI process does everything: it serves the dashboard and the LINE
+webhook, runs the Discord bot on the same event loop, and runs two schedulers
+(the 10-minute episode check and the weekly summary).
+
+```
+main.py         starts everything: web server, Discord bot, schedulers
+anime/          Discord bot: commands, episode check, AniList queries, subscriptions
+finance/        LINE bot: weekly summary, prices, news, AI notes, card layout
+web/            dashboard API: login, anime and stock routes, cache
+frontend/       dashboard source (React + Vite + Tailwind)
+static/         built dashboard
+tests/          pytest
+```
+
+**Why `static/` is in git:** Render's Python build has no Node, so the dashboard
+is built on your computer. After changing anything in `frontend/`, run
+`cd frontend && npm install && npm run build` and commit `static/`.
+
+**Prices:** `finance/services/market_data.py` tries Yahoo first. When Yahoo
+answers "too many requests", it switches to Twelve Data for 30 minutes.
+
+**Tests:** `pip install -r requirements-dev.txt && pytest`
+
+**API docs:** open `/docs` while the app runs. Every `/api/*` route needs a
+dashboard login.
+
+</details>
+
+<details>
+<summary>Database (MongoDB)</summary>
+
+| Collection | Holds |
+|---|---|
+| `subscriptions` | shows each Discord server follows, the last episode announced, the delay |
+| `watch_progress` | how far you have watched, and on which service |
+| `stock_watchlist` | your stocks |
+| `meta` | a marker that the stock list was set up once |
+| `cache` | saved API answers, deleted when they expire |
+
+**Before changing anything here:** `subscriptions.last_episode` means *the last
+episode the bot announced*. It is not how far you have watched; that is
+`watch_progress.watched_episode`. Merging the two breaks the alerts: the bot
+either announces old episodes again or goes quiet.
+
+</details>
