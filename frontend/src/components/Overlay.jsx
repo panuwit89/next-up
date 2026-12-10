@@ -120,7 +120,7 @@ function useDialogBehaviour(open, panelRef, onClose) {
 function Scrim({ onClose, closing }) {
   return (
     <div
-      className={`${closing ? "animate-fade-out" : "animate-fade-in"} absolute inset-0 bg-black/65 backdrop-blur-[2px]`}
+      className={`${closing ? "animate-fade-out" : "animate-fade-in"} absolute inset-0 bg-black/70`}
       onClick={onClose}
       aria-hidden="true"
     />

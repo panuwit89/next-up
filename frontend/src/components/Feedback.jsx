@@ -16,7 +16,7 @@ export function EmptyState({ icon: Icon, title, description, action }) {
           <Icon size={24} aria-hidden="true" />
         </span>
       ) : null}
-      <p className="text-sm font-semibold text-fg">{title}</p>
+      <p className="text-sm font-medium text-fg">{title}</p>
       {description ? (
         <p className="mt-1 max-w-sm text-sm text-fg-muted">{description}</p>
       ) : null}
@@ -58,7 +58,7 @@ export function ErrorState({ error, onRetry, compact = false }) {
       <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-danger/15 text-danger">
         <WarningCircle size={24} weight="fill" aria-hidden="true" />
       </span>
-      <p className="text-sm font-semibold text-fg">Could not load this</p>
+      <p className="text-sm font-medium text-fg">Could not load this</p>
       <p className="mt-1 max-w-sm text-sm text-fg-muted">{message}</p>
       {onRetry ? (
         <Button variant="secondary" className="mt-4" onClick={onRetry}>

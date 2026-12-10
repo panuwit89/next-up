@@ -136,3 +136,32 @@ export function useLatest(value) {
   ref.current = value;
   return ref;
 }
+
+/**
+ * A number that glides to its new value when it changes (first render shows it
+ * as is, so a page load never counts up). Instant under reduced motion.
+ */
+export function useTweened(value, duration = 400) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+
+  useEffect(() => {
+    const start = from.current;
+    from.current = value;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (typeof value !== "number" || typeof start !== "number" || start === value || reduce) {
+      setShown(value);
+      return undefined;
+    }
+    const began = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, (now - began) / duration);
+      const eased = 1 - (1 - t) ** 3; // matches the ease-out of --ease-out-soft closely enough
+      setShown(start + (value - start) * eased);
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value, duration]);
+
+  return shown;
+}

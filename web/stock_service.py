@@ -68,7 +68,8 @@ def _row_or_error(symbol: str) -> dict[str, Any]:
 
 
 def _dashboard_row(symbol: str) -> dict[str, Any]:
-    candles = _daily_candles(symbol)
+    chart = _chart(symbol, DASHBOARD_RANGE, "1d", CACHE_TTL_DAILY)
+    candles = chart.get("candles") or []
     closes = [candle["close"] for candle in candles if candle.get("close") is not None]
     latest = candles[-1] if candles else {}
     previous_close = closes[-2] if len(closes) > 1 else None
@@ -81,6 +82,7 @@ def _dashboard_row(symbol: str) -> dict[str, Any]:
     return {
         "symbol": symbol,
         "company_name": company_name_for_symbol(symbol),
+        "currency": (chart.get("meta") or {}).get("currency"),
         "price": price,
         "change_pct": change_pct,
         "previous_close": previous_close,
@@ -96,12 +98,16 @@ def _dashboard_row(symbol: str) -> dict[str, Any]:
     }
 
 
-def _daily_candles(symbol: str) -> list[dict[str, Any]]:
-    return cached(
-        f"chart:{symbol}:{DASHBOARD_RANGE}:1d",
-        CACHE_TTL_DAILY,
-        lambda: _fetch_chart(symbol, DASHBOARD_RANGE, "1d")["candles"],
+def _chart(symbol: str, range_key: str, interval: str, ttl: int) -> dict[str, Any]:
+    """The full chart (meta + candles). The dashboard and the 6mo detail share its cache entry."""
+    chart = cached(
+        f"chart:{symbol}:{range_key}:{interval}",
+        ttl,
+        lambda: _fetch_chart(symbol, range_key, interval),
     )
+    # shortcut: entries cached before this change hold a bare candle list; drop this
+    # once one CACHE_TTL_DAILY (15 min) has passed after deploy.
+    return chart if isinstance(chart, dict) else {"candles": chart}
 
 
 def _ema(closes: list[float], span: int) -> float | None:
@@ -122,11 +128,7 @@ def fetch_detail(symbol: str, range_key: str) -> dict[str, Any]:
         raise ValueError(f"Unsupported range '{range_key}'. Use one of: {', '.join(RANGE_INTERVALS)}")
 
     ttl = CACHE_TTL_INTRADAY if range_key in ("1d", "5d") else CACHE_TTL_DAILY
-    chart = cached(
-        f"chart:{symbol}:{range_key}:{interval}",
-        ttl,
-        lambda: _fetch_chart(symbol, range_key, interval),
-    )
+    chart = _chart(symbol, range_key, interval, ttl)
     meta = chart.get("meta") or {}
     candles = chart.get("candles") or []
     closes = [candle["close"] for candle in candles if candle.get("close") is not None]

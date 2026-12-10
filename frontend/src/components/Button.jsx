@@ -6,8 +6,9 @@ import { CircleNotch } from "@phosphor-icons/react";
  */
 
 const VARIANTS = {
-  primary:
-    "bg-primary text-white hover:bg-primary-hover shadow-raise disabled:hover:bg-primary",
+  // Off-white on graphite: the one primary action per section stands out
+  // without spending the accent, which is kept for selection and focus.
+  primary: "bg-fg text-bg hover:bg-white disabled:hover:bg-fg",
   secondary:
     "bg-surface-2 text-fg border border-line hover:bg-surface-3 hover:border-line-strong disabled:hover:bg-surface-2",
   ghost:

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ArrowClockwise, ChartLineUp, Plus } from "@phosphor-icons/react";
+import { ArrowClockwise, CaretDown, CaretUp, ChartLineUp, Plus } from "@phosphor-icons/react";
 
 import StockDrawer from "./StockDrawer.jsx";
 import StockTable, { sortRows } from "./StockTable.jsx";
@@ -34,6 +34,15 @@ export default function FinancePage({ openSymbol, onOpenSymbol }) {
       .sort((a, b) => b.change_pct - a.change_pct);
     if (ranked.length < 2) return null;
     return { best: ranked[0], worst: ranked[ranked.length - 1] };
+  }, [rows]);
+
+  // Same trend signal as the table: price at or above its 21-day EMA.
+  const trend = useMemo(() => {
+    const measured = rows.filter((row) => typeof row.price === "number" && row.ema?.month_1);
+    return {
+      above: measured.filter((row) => row.price >= row.ema.month_1).length,
+      measured: measured.length,
+    };
   }, [rows]);
 
   const toggleSort = (key) =>
@@ -92,28 +101,11 @@ export default function FinancePage({ openSymbol, onOpenSymbol }) {
 
   return (
     <>
-      <div className="mb-5 flex flex-wrap items-end gap-3">
+      <div className="mb-6 flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-xl font-semibold tracking-tight text-fg">Finance</h1>
-          <p className="mt-0.5 text-sm text-fg-muted">
-            {firstLoad ? (
-              "Loading watchlist…"
-            ) : movers ? (
-              <>
-                <span className="tabular">{rows.length}</span> symbols · best{" "}
-                <span className="tabular font-medium text-up">
-                  {movers.best.symbol} {formatPercent(movers.best.change_pct)}
-                </span>{" "}
-                · worst{" "}
-                <span className="tabular font-medium text-down">
-                  {movers.worst.symbol} {formatPercent(movers.worst.change_pct)}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="tabular">{rows.length}</span> symbols
-              </>
-            )}
+          <h1 className="text-2xl font-medium text-fg">Finance</h1>
+          <p className="mt-1 text-sm text-fg-muted">
+            Change since the previous close, trend against the 5, 10 and 21-day EMA
           </p>
         </div>
 
@@ -131,15 +123,19 @@ export default function FinancePage({ openSymbol, onOpenSymbol }) {
             className="w-44 sm:w-52"
           />
           <Button type="submit" variant="primary" loading={adding} disabled={!draft.trim()}>
-            {adding ? null : <Plus size={16} weight="bold" aria-hidden="true" />}
+            {adding ? null : <Plus size={16} aria-hidden="true" />}
             Add
           </Button>
         </form>
 
         <Button variant="ghost" size="iconLg" onClick={reload} aria-label="Refresh prices">
-          <ArrowClockwise size={17} aria-hidden="true" className={loading ? "animate-spin" : ""} />
+          <ArrowClockwise size={16} aria-hidden="true" className={loading ? "animate-spin" : ""} />
         </Button>
       </div>
+
+      {firstLoad || rows.length ? (
+        <StatStrip loading={firstLoad} count={rows.length} movers={movers} trend={trend} />
+      ) : null}
 
       {firstLoad ? (
         <TableSkeleton />
@@ -179,14 +175,82 @@ export default function FinancePage({ openSymbol, onOpenSymbol }) {
   );
 }
 
+/**
+ * One instrument strip, not four floating cards: the cells are read together,
+ * like a quote board. Every figure is derived from the rows already loaded.
+ */
+function StatStrip({ loading, count, movers, trend }) {
+  const cells = [
+    {
+      label: "Symbols",
+      value: <span className="tabular">{count}</span>,
+      meta: "in your watchlist",
+    },
+    {
+      label: "Best today",
+      value: movers ? <Change value={movers.best.change_pct} /> : "—",
+      meta: movers ? movers.best.symbol : "needs two symbols",
+    },
+    {
+      label: "Worst today",
+      value: movers ? <Change value={movers.worst.change_pct} /> : "—",
+      meta: movers ? movers.worst.symbol : "needs two symbols",
+    },
+    {
+      label: "Above 21-day EMA",
+      value: (
+        <span className="tabular">
+          {trend.above}
+          <span className="text-fg-subtle"> of {trend.measured}</span>
+        </span>
+      ),
+      meta: "price at or above its trend",
+    },
+  ];
+
+  return (
+    <dl className="mb-4 grid grid-cols-2 overflow-hidden rounded-card border border-line bg-surface lg:grid-cols-4">
+      {cells.map((cell, index) => (
+        <div
+          key={cell.label}
+          className={[
+            "px-5 py-4",
+            index % 2 === 1 ? "border-l border-line" : "",
+            index >= 2 ? "border-t border-line lg:border-t-0" : "",
+            index === 2 ? "lg:border-l" : "",
+          ].join(" ")}
+        >
+          <dt className="text-sm text-fg-muted">{cell.label}</dt>
+          <dd className="mt-2 text-2xl leading-8 font-medium text-fg">
+            {loading ? <Skeleton className="h-8 w-20" /> : cell.value}
+          </dd>
+          <dd className="mt-1 truncate text-xs text-fg-subtle">
+            {loading ? <Skeleton className="h-4 w-24" /> : cell.meta}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Change({ value }) {
+  const Icon = value >= 0 ? CaretUp : CaretDown;
+  return (
+    <span className={`tabular inline-flex items-center gap-1 ${value >= 0 ? "text-up" : "text-down"}`}>
+      <Icon size={16} weight="fill" aria-hidden="true" />
+      {formatPercent(value)}
+    </span>
+  );
+}
+
 function TableSkeleton() {
   return (
     <div className="overflow-hidden rounded-card border border-line bg-surface">
-      <div className="border-b border-line px-3 py-2.5">
+      <div className="flex h-10 items-center border-b border-line px-4">
         <Skeleton className="h-3 w-full max-w-md" />
       </div>
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="flex items-center gap-4 border-b border-line px-3 py-3 last:border-0">
+        <div key={index} className="flex h-14 items-center gap-4 border-b border-line px-4 last:border-0">
           <div className="flex-1 space-y-1.5">
             <Skeleton className="h-3.5 w-16" />
             <Skeleton className="h-2.5 w-32" />
