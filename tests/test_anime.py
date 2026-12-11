@@ -210,6 +210,20 @@ def test_grouping_rule(media, watched, group):
     assert item["group"] == group
 
 
+@pytest.mark.parametrize(
+    "media, total",
+    [
+        # AniList still says 10 while episode 11 is on the schedule.
+        ({"episodes": 10, "nextAiringEpisode": {"episode": 11, "airingAt": 1}}, 11),
+        ({"episodes": 12, "nextAiringEpisode": {"episode": 5, "airingAt": 1}}, 12),
+        ({"episodes": None, "nextAiringEpisode": None}, None),
+    ],
+)
+def test_total_episodes_never_below_a_scheduled_episode(media, total):
+    item = svc._build_item(anime_id=1, subscription={}, media=media, progress=None)
+    assert item["total_episodes"] == total
+
+
 def test_subscribe_keeps_offset_and_sets_last_episode_in_one_write(monkeypatch):
     import anime.database as database
 
