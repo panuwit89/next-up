@@ -228,7 +228,13 @@ def _build_item(
 
     next_airing = media.get("nextAiringEpisode") or None
     latest_episode, latest_episode_at = _latest_aired(media)
-    total_episodes = media.get("episodes") or latest_episode
+    # AniList's count can lag its own schedule (10 episodes while episode 11 is
+    # scheduled), and the picker uses this as its ceiling, so take the highest
+    # episode AniList mentions anywhere.
+    total_episodes = max(
+        filter(None, (media.get("episodes"), latest_episode, (next_airing or {}).get("episode"))),
+        default=None,
+    )
 
     if next_airing:
         group = GROUP_ON_AIR
