@@ -16,7 +16,8 @@ import { getPlatforms, setAiringOffset, setPlatform, setWatchedEpisode } from ".
 import { formatCountdown, formatRelative } from "../lib/format.js";
 import { EpisodeTrack } from "./AnimeCard.jsx";
 
-const PER_PAGE = 25;
+// 24 fills whole rows at both 6 and 8 columns.
+const PER_PAGE = 24;
 const SAVE_DEBOUNCE_MS = 400;
 const OFFSET_PRESETS = [0, 30, 60, 120];
 
@@ -45,6 +46,8 @@ export default function EpisodePicker({
   const toast = useToast();
   const available = item.total_episodes ?? item.latest_episode ?? 0;
   const aired = item.latest_episode ?? available;
+  // While a show airs, "all" means every aired episode, not the scheduled ones.
+  const watchable = item.next_episode ? Math.min(available, aired) : available;
 
   const [draft, setDraft] = useState(item.watched_episode);
   const [status, setStatus] = useState("idle");
@@ -115,7 +118,6 @@ export default function EpisodePicker({
     return Array.from({ length: Math.max(0, end - start) }, (_, offset) => start + offset + 1);
   }, [page, available]);
 
-  const percent = available > 0 ? Math.round((draft / available) * 100) : 0;
   const toWatch = Math.max(0, Math.min(available, aired) - draft);
 
   return (
@@ -163,23 +165,27 @@ export default function EpisodePicker({
         ) : null}
 
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-muted">
-            {item.next_episode ? (
-              <span className="text-fg">
-                Ep {item.next_episode.episode} in{" "}
-                <span className="tabular">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-muted tabular-nums">
+            {[
+              item.next_episode ? (
+                <span key="next" className="text-fg">
+                  Ep {item.next_episode.episode} in{" "}
                   {formatCountdown(adjustedAiringAt(item.next_episode, item.offset_minutes))}
                 </span>
-              </span>
-            ) : null}
-            {item.status ? <span>{statusLabel(item.status)}</span> : null}
-            {item.latest_episode_at ? (
-              <span className="text-fg-subtle">Latest aired {formatRelative(item.latest_episode_at)}</span>
-            ) : null}
+              ) : null,
+              item.status ? <span key="status">{statusLabel(item.status)}</span> : null,
+              item.latest_episode_at ? (
+                <span key="latest">Latest aired {formatRelative(item.latest_episode_at)}</span>
+              ) : null,
+            ]
+              .filter(Boolean)
+              .flatMap((part, index) =>
+                index ? [<span key={`dot-${index}`} aria-hidden="true" className="text-fg-subtle">·</span>, part] : [part],
+              )}
           </p>
 
           <div className="mt-4">
-            <div className="flex items-baseline justify-between text-sm">
+            <div className="text-sm">
               <span className="text-fg">
                 <span className="tabular">{draft}</span>
                 <span className="text-fg-subtle"> / {available || "?"} episodes</span>
@@ -190,7 +196,6 @@ export default function EpisodePicker({
                   </span>
                 ) : null}
               </span>
-              <span className="tabular text-xs text-fg-muted">{percent}%</span>
             </div>
             <EpisodeTrack
               watched={draft}
@@ -203,7 +208,7 @@ export default function EpisodePicker({
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => commit(available)} disabled={!available || draft >= available}>
+            <Button size="sm" variant="secondary" onClick={() => commit(watchable)} disabled={!watchable || draft >= watchable}>
               Mark all watched
             </Button>
             <Button size="sm" variant="ghost" onClick={() => commit(0)} disabled={draft === 0}>
@@ -285,7 +290,7 @@ export default function EpisodePicker({
             </div>
           ) : null}
 
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
             {episodes.map((episode) => {
               const watched = episode <= draft;
               const nextUp = episode === draft + 1;
@@ -300,15 +305,15 @@ export default function EpisodePicker({
                   title={notAired ? "Has not aired yet" : undefined}
                   onClick={() => commit(episode === draftRef.current ? episode - 1 : episode)}
                   className={[
-                    "tabular relative flex h-11 cursor-pointer items-center justify-center rounded-control",
+                    "tabular relative flex h-10 cursor-pointer items-center justify-center rounded-control",
                     "border text-sm transition-colors duration-150",
                     watched
-                      ? "border-line bg-surface-3 text-fg hover:border-line-strong"
+                      ? "border-transparent bg-fg/15 text-fg hover:bg-fg/20"
                       : nextUp
-                        ? "border-primary-fg/60 bg-surface-2 text-primary-fg hover:bg-surface-3"
+                        ? "border-primary-fg/60 text-primary-fg hover:bg-surface-2"
                         : notAired
                           ? "border-dashed border-line-strong text-fg-subtle hover:bg-surface-2"
-                          : "border-line bg-surface-2 text-fg-muted hover:bg-surface-3 hover:text-fg",
+                          : "border-line text-fg-muted hover:bg-surface-2 hover:text-fg",
                   ].join(" ")}
                 >
                   {episode}
@@ -326,8 +331,7 @@ export default function EpisodePicker({
           </div>
 
           <p className="mt-3 text-xs text-fg-subtle">
-            Tap an episode to mark everything up to it as watched. Tap the current one again to
-            step back. Saved automatically.
+            Tap an episode to mark everything up to it as watched. Tap it again to step back.
           </p>
         </>
       ) : (
@@ -402,7 +406,7 @@ function PlatformSelect({ item, onPick }) {
           value={selected}
           onChange={(event) => onPick(event.target.value || null)}
           className={[
-            "touch-target min-w-0 flex-1 cursor-pointer rounded-control border border-line",
+            "touch-target h-9 min-w-0 flex-1 cursor-pointer rounded-control border border-line",
             "bg-surface-2 px-3 text-sm text-fg transition-colors duration-150",
             "hover:bg-surface-3 focus:border-primary-fg focus:outline-none",
           ].join(" ")}
@@ -476,8 +480,18 @@ function PlatformMark({ platform, name }) {
 function OffsetControl({ item, onSave }) {
   const saved = item.offset_minutes ?? 0;
   const [value, setValue] = useState(String(saved));
+  // A saved delay that is not a preset opens straight into the custom field.
+  const [custom, setCustom] = useState(!OFFSET_PRESETS.includes(saved));
+  const inputRef = useRef(null);
+  const focusField = useRef(false);
 
   useEffect(() => setValue(String(saved)), [saved]);
+
+  // Focus the field when Custom is picked, but not when the modal opens on a custom delay.
+  useEffect(() => {
+    if (custom && focusField.current) inputRef.current?.select();
+    focusField.current = false;
+  }, [custom]);
 
   const commit = (next) => {
     const minutes = Number.isFinite(next) ? Math.trunc(next) : 0;
@@ -486,57 +500,76 @@ function OffsetControl({ item, onSave }) {
   };
 
   const shifted = adjustedAiringAt(item.next_episode, saved);
+  const segment = (active) =>
+    [
+      "tabular h-8 cursor-pointer rounded-[6px] px-3 text-xs transition-colors duration-150",
+      active ? "bg-surface-3 text-fg" : "text-fg-subtle hover:text-fg-muted",
+    ].join(" ");
 
   return (
     <div>
-      <label
-        htmlFor={`offset-${item.anime_id}`}
-        className="mb-1.5 block text-sm font-medium text-fg-muted"
-      >
+      <span id={`offset-label-${item.anime_id}`} className="mb-1.5 block text-sm font-medium text-fg-muted">
         Release delay
-      </label>
+      </span>
 
-      <div className="flex items-center gap-2">
-        <input
-          id={`offset-${item.anime_id}`}
-          type="number"
-          inputMode="numeric"
-          step={15}
-          min={-1440}
-          max={1440}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          onBlur={() => commit(Number(value))}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-          }}
-          className={[
-            "touch-target tabular w-24 rounded-control border border-line bg-surface-2 px-3",
-            "text-sm text-fg transition-colors duration-150",
-            "focus:border-primary-fg focus:outline-none",
-          ].join(" ")}
-        />
-        <span className="text-sm text-fg-subtle">min</span>
-
-        <div className="ml-auto flex gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-labelledby={`offset-label-${item.anime_id}`}
+          className="inline-flex rounded-control border border-line bg-surface-2 p-0.5"
+        >
           {OFFSET_PRESETS.map((preset) => (
             <button
               key={preset}
               type="button"
-              onClick={() => commit(preset)}
-              aria-pressed={saved === preset}
-              className={[
-                "tabular h-8 cursor-pointer rounded-control px-2 text-xs",
-                "transition-colors duration-150",
-                saved === preset
-                  ? "bg-surface-2 text-fg shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
-                  : "text-fg-subtle hover:bg-surface-2 hover:text-fg-muted",
-              ].join(" ")}
+              onClick={() => {
+                setCustom(false);
+                commit(preset);
+              }}
+              aria-pressed={!custom && saved === preset}
+              className={segment(!custom && saved === preset)}
             >
               {preset === 0 ? "None" : `+${preset}`}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              focusField.current = true;
+              setCustom(true);
+            }}
+            aria-pressed={custom}
+            className={segment(custom)}
+          >
+            Custom
+          </button>
         </div>
+
+        {custom ? (
+          <label className="flex items-center gap-2">
+            <input
+              ref={inputRef}
+              type="number"
+              inputMode="numeric"
+              step={15}
+              min={-1440}
+              max={1440}
+              value={value}
+              aria-label="Release delay in minutes"
+              onChange={(event) => setValue(event.target.value)}
+              onBlur={() => commit(Number(value))}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+              className={[
+                "touch-target tabular h-9 w-20 rounded-control border border-line bg-surface-2 px-3",
+                "text-sm text-fg transition-colors duration-150",
+                "focus:border-primary-fg focus:outline-none",
+              ].join(" ")}
+            />
+            <span className="text-sm text-fg-subtle">min</span>
+          </label>
+        ) : null}
       </div>
 
       <p className="mt-1.5 text-xs text-fg-subtle">
