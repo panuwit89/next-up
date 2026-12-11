@@ -176,7 +176,7 @@ function NextUpBoard() {
   return (
     <div
       aria-hidden="true"
-      className="animate-rise-far w-full rounded-card border border-line bg-surface shadow-[0_24px_64px_-24px_rgba(0,0,0,0.6)] lg:justify-self-end"
+      className="animate-rise-far w-full rounded-card border border-line bg-surface lg:justify-self-end"
       style={{ "--delay": "360ms" }}
     >
       <div className="flex h-12 items-center justify-between border-b border-line px-5">
