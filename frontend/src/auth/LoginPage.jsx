@@ -265,7 +265,17 @@ function AnimeRow({ show, now, index, hideOnMobile }) {
             </span>
           </div>
         ) : (
-          <span className="flex-1 text-xs text-fg-subtle">{show.aired ?? 0} episodes so far</span>
+          <>
+            {/* No announced total, so no fraction: a solid run for what aired, then a
+                dashed tail that fades out, because nobody knows where it ends. */}
+            <div className="flex h-1 flex-1 overflow-hidden rounded-full" aria-hidden="true">
+              <div className="w-2/3 rounded-full bg-primary-fg" />
+              <div className="flex-1 bg-[repeating-linear-gradient(90deg,var(--color-primary-fg)_0_4px,transparent_4px_8px)] opacity-50 [mask-image:linear-gradient(to_right,black,transparent)]" />
+            </div>
+            <span className="shrink-0 whitespace-nowrap text-xs text-fg-subtle">
+              {show.aired ?? 0} aired
+            </span>
+          </>
         )}
         <span className="shrink-0 whitespace-nowrap text-xs text-primary-fg">
           {show.score ? `Score ${show.score}` : "Not scored yet"}
