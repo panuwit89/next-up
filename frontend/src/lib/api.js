@@ -59,6 +59,9 @@ export const getMe = (signal) => request("/me", { signal });
 
 export const logout = () => request("/logout", { method: "POST" });
 
+/** The login page's board: season top anime and US indices. No login needed. */
+export const getShowcase = (signal) => request("/public/showcase", { signal });
+
 /* -------------------------------------------------------------- anime ---- */
 
 export const getAnime = (signal) => request("/anime", { signal });

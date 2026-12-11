@@ -17,3 +17,8 @@ frontend/.vite
 # skills-lock.json is a lockfile: commit it if you want pinned skill versions.
 .agents/
 graphify-out/
+
+# Vim swap, backup and undo files (they can hold a copy of .env).
+*.swp
+*~
+*.un~
