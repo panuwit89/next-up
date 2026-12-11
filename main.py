@@ -27,6 +27,7 @@ from finance.scheduler import create_scheduler
 from web.auth import auth_router, require_user, session_router
 from web.db import ensure_indexes
 from web.routes_anime import router as anime_router
+from web.routes_public import router as public_router
 from web.routes_stocks import router as stocks_router
 
 
@@ -116,6 +117,8 @@ app.include_router(auth_router)
 app.include_router(session_router)
 app.include_router(anime_router, dependencies=[Depends(require_user)])
 app.include_router(stocks_router, dependencies=[Depends(require_user)])
+# The login page's board; no auth, by design (see web/routes_public.py).
+app.include_router(public_router)
 
 
 @app.get("/health")
