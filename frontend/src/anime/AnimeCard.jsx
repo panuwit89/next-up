@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Check, ImageBroken, WarningCircle } from "@phosphor-icons/react";
 
 import { formatCountdown } from "../lib/format.js";
+import { useTweened } from "../lib/hooks.js";
 import { adjustedAiringAt } from "./EpisodePicker.jsx";
 
 /**
@@ -9,14 +10,14 @@ import { adjustedAiringAt } from "./EpisodePicker.jsx";
  * toggles selection, otherwise it opens the episode picker — so there are never
  * nested interactive elements to confuse keyboard or screen-reader users.
  */
-export default function AnimeCard({ item, index, selectMode, selected, onActivate }) {
+export default function AnimeCard({ item, index, selectMode, selected, covered, leaving, onActivate }) {
   const {
     title,
     title_english: titleEnglish,
     cover_image: cover,
     total_episodes: total,
     latest_episode: latest,
-    watched_episode: watched,
+    watched_episode: liveWatched,
     next_episode: next,
     offset_minutes: offsetMinutes,
     platform,
@@ -26,6 +27,15 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
 
   // Handed to onActivate so the cover can morph into the episode picker's.
   const coverRef = useRef(null);
+  const [coverLoaded, setCoverLoaded] = useState(false);
+
+  // Progress saved from the open picker would land on the card unseen, behind
+  // the modal. Hold the old value until the picker closes, so the bar and the
+  // count visibly move to the new one as the card comes back into view.
+  const [held, setHeld] = useState(liveWatched);
+  if (!covered && held !== liveWatched) setHeld(liveWatched);
+  const watched = covered ? held : liveWatched;
+  const shownWatched = Math.round(useTweened(watched, 300));
 
   const available = total ?? latest ?? 0;
   const percent = available > 0 ? Math.min(100, (watched / available) * 100) : 0;
@@ -58,14 +68,18 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
         "group relative self-start cursor-pointer rounded-card text-left",
         "transition-transform duration-200 ease-out",
         "hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]",
+        leaving ? "animate-leave pointer-events-none" : "",
       ].join(" ")}
     >
       <div
         ref={coverRef}
         className={[
           "relative aspect-[2/3] overflow-hidden rounded-card border bg-surface-2",
-          "transition-colors duration-150",
-          selected ? "border-primary-fg ring-2 ring-primary-fg/40" : "border-line group-hover:border-line-strong",
+          "transition-[border-color,transform] duration-200 ease-out-soft",
+          // Selected covers sink back a little, so the picked ones read as a set.
+          selected
+            ? "scale-[0.96] border-primary-fg ring-2 ring-primary-fg/40"
+            : "border-line group-hover:border-line-strong",
         ].join(" ")}
       >
         {cover ? (
@@ -74,7 +88,10 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
             alt=""
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover"
+            onLoad={() => setCoverLoaded(true)}
+            className={`h-full w-full object-cover transition-opacity duration-300 ${
+              coverLoaded ? "opacity-100" : "opacity-0"
+            }`}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-fg-subtle">
@@ -143,7 +160,7 @@ export default function AnimeCard({ item, index, selectMode, selected, onActivat
 
       <div className="mt-1 flex items-center gap-1.5 text-xs text-fg-subtle">
         <span className="tabular">
-          {watched}/{total ?? "?"}
+          {shownWatched}/{total ?? "?"}
         </span>
         {activePlatform ? (
           <>
@@ -183,11 +200,11 @@ export function EpisodeTrack({ watched, aired, available, done, label, className
       aria-label={label}
     >
       <div
-        className="absolute inset-0 origin-left bg-primary-fg transition-transform duration-300 ease-out-soft"
+        className="animate-track-in absolute inset-0 origin-left bg-primary-fg transition-transform duration-300 ease-out-soft"
         style={{ transform: `scaleX(${scale(aired)})` }}
       />
       <div
-        className={`absolute inset-0 origin-left transition-transform duration-300 ease-out-soft ${
+        className={`animate-track-in absolute inset-0 origin-left transition-transform duration-300 ease-out-soft ${
           done ? "bg-up" : "bg-fg"
         }`}
         style={{ transform: `scaleX(${scale(watched)})` }}

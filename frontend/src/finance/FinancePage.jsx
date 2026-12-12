@@ -222,10 +222,10 @@ function StatStrip({ loading, count, movers, trend }) {
         >
           <dt className="text-sm text-fg-muted">{cell.label}</dt>
           <dd className="mt-2 text-2xl leading-8 font-medium text-fg">
-            {loading ? <Skeleton className="h-8 w-20" /> : cell.value}
+            {loading ? <Skeleton className="h-8 w-20" /> : <span className="animate-fade-in">{cell.value}</span>}
           </dd>
           <dd className="mt-1 truncate text-xs text-fg-subtle">
-            {loading ? <Skeleton className="h-4 w-24" /> : cell.meta}
+            {loading ? <Skeleton className="h-4 w-24" /> : <span className="animate-fade-in">{cell.meta}</span>}
           </dd>
         </div>
       ))}

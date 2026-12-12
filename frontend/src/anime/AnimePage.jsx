@@ -22,6 +22,9 @@ const SECTIONS = [
 ];
 
 const STORAGE_KEY = "dashboard.anime.sections";
+// Matches .animate-leave, so removed cards finish fading before the grid closes up.
+const LEAVE_MS = 200;
+const STACK_LIMIT = 4;
 
 /** Re-derive the group an item belongs to, mirroring `web/anime_service.py`. */
 function groupFor(item) {
@@ -61,6 +64,7 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
   const [selected, setSelected] = useState(() => new Set());
   const [addOpen, setAddOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [leaving, setLeaving] = useState(() => new Set());
   const [open, setOpen] = useState(() => {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
     return stored ?? Object.fromEntries(SECTIONS.map((s) => [s.key, s.defaultOpen]));
@@ -121,6 +125,25 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
       setSelected(new Set());
       setSelectMode(false);
       closePicker();
+
+      // Let the cards leave, drop them locally, then refetch in the background.
+      const gone = new Set(animeIds);
+      setLeaving(gone);
+      await new Promise((resolve) => setTimeout(resolve, LEAVE_MS));
+      patch((current) =>
+        current?.groups
+          ? {
+              ...current,
+              groups: Object.fromEntries(
+                Object.entries(current.groups).map(([key, items]) => [
+                  key,
+                  items.filter((item) => !gone.has(item.anime_id)),
+                ]),
+              ),
+            }
+          : current,
+      );
+      setLeaving(new Set());
       reload();
     } catch (requestError) {
       toast.error(requestError.message);
@@ -149,7 +172,7 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
         <div className="mr-auto">
           <h1 className="text-2xl font-medium text-fg">Anime</h1>
           <p className="mt-1 text-sm text-fg-muted">
-            {loading ? (
+            {loading && !data ? (
               "Loading your watchlist…"
             ) : (
               <>
@@ -185,8 +208,16 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
 
       {selectMode ? (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface px-4 py-3">
-          <span className="text-sm text-fg-muted">
-            <span className="tabular font-medium text-fg">{selected.size}</span> selected
+          <SelectionStack
+            items={[...selected]
+              .map((id) => allItems.find((item) => item.anime_id === id))
+              .filter(Boolean)}
+          />
+          <span className="text-sm text-fg-muted" aria-live="polite">
+            <span key={selected.size} className="tabular inline-block animate-count-in font-medium text-fg">
+              {selected.size}
+            </span>{" "}
+            selected
           </span>
           <Button
             variant="danger"
@@ -204,7 +235,8 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
         </div>
       ) : null}
 
-      {loading ? (
+      {/* A refetch keeps the grid on screen; only the first load shows skeletons. */}
+      {loading && !data ? (
         <LoadingGrid />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
@@ -232,6 +264,8 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
               }
               selectMode={selectMode}
               selected={selected}
+              coveredId={openAnimeId}
+              leaving={leaving}
               onActivate={(item, cover) =>
                 selectMode ? toggleSelected(item.anime_id) : onOpenAnime(item.anime_id, cover)
               }
@@ -263,7 +297,7 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
   );
 }
 
-function Section({ section, open, onToggle, selectMode, selected, onActivate }) {
+function Section({ section, open, onToggle, selectMode, selected, coveredId, leaving, onActivate }) {
   const { label, hint, items } = section;
   if (items.length === 0) return null;
 
@@ -297,12 +331,40 @@ function Section({ section, open, onToggle, selectMode, selected, onActivate }) 
               index={Math.min(index, 12)}
               selectMode={selectMode}
               selected={selected.has(item.anime_id)}
+              covered={item.anime_id === coveredId}
+              leaving={leaving.has(item.anime_id)}
               onActivate={(cover) => onActivate(item, cover)}
             />
           ))}
         </div>
       ) : null}
     </section>
+  );
+}
+
+/** The picked covers piled up in the selection bar, newest on top. */
+function SelectionStack({ items }) {
+  if (items.length === 0) return null;
+  const shown = items.slice(-STACK_LIMIT);
+  const extra = items.length - shown.length;
+
+  return (
+    <div className="flex items-center" aria-hidden="true">
+      {shown.map((item, index) => (
+        <span
+          key={item.anime_id}
+          className={`animate-stack-in block h-9 w-6 overflow-hidden rounded-[4px] border-2 border-surface bg-surface-3 ${
+            index ? "-ml-3" : ""
+          }`}
+          style={{ rotate: `${(index % 2 ? 1 : -1) * 4}deg` }}
+        >
+          {item.cover_image ? (
+            <img src={item.cover_image} alt="" className="h-full w-full object-cover" />
+          ) : null}
+        </span>
+      ))}
+      {extra > 0 ? <span className="tabular ml-1.5 text-xs text-fg-subtle">+{extra}</span> : null}
+    </div>
   );
 }
 

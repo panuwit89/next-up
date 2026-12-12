@@ -13,13 +13,23 @@ import Input from "../components/Input.jsx";
 import { Modal } from "../components/Overlay.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { getPlatforms, setAiringOffset, setPlatform, setWatchedEpisode } from "../lib/api.js";
-import { formatCountdown, formatRelative } from "../lib/format.js";
+import {
+  formatBangkokDateTime,
+  formatBangkokTime,
+  formatCountdown,
+  formatRelative,
+} from "../lib/format.js";
 import { EpisodeTrack } from "./AnimeCard.jsx";
 
 // 24 fills whole rows at both 6 and 8 columns.
 const PER_PAGE = 24;
 const SAVE_DEBOUNCE_MS = 400;
+// A tap fills (or empties) the tiles one after another inside this window,
+// matching the 300ms the progress bar takes to reach the same episode.
+const WAVE_MS = 240;
 const OFFSET_PRESETS = [0, 30, 60, 120];
+// The Discord bot looks for new episodes this often (`minutes=10` in anime/bot.py).
+const BOT_CHECK_MINUTES = 10;
 
 /** Airing time as actually shown, i.e. AniList's schedule plus the local delay. */
 export function adjustedAiringAt(next, offsetMinutes) {
@@ -53,6 +63,8 @@ export default function EpisodePicker({
   const [status, setStatus] = useState("idle");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [manual, setManual] = useState(String(item.watched_episode));
+  const [wave, setWave] = useState(null);
+  const waveTimerRef = useRef(null);
 
   const pageCount = Math.max(1, Math.ceil(available / PER_PAGE));
   const [page, setPage] = useState(() =>
@@ -81,6 +93,10 @@ export default function EpisodePicker({
 
   const commit = (value) => {
     const next = Math.max(0, Math.min(available || value, value));
+    // Cleared afterwards so later hovers on these tiles are not delayed.
+    setWave({ from: draftRef.current, to: next });
+    window.clearTimeout(waveTimerRef.current);
+    waveTimerRef.current = window.setTimeout(() => setWave(null), WAVE_MS + 200);
     setDraft(next);
     setManual(String(next));
     draftRef.current = next;
@@ -106,6 +122,7 @@ export default function EpisodePicker({
   useEffect(
     () => () => {
       window.clearTimeout(timerRef.current);
+      window.clearTimeout(waveTimerRef.current);
       const pending = pendingRef.current;
       if (pending !== null && pending !== savedRef.current) flush.current(pending);
     },
@@ -295,6 +312,16 @@ export default function EpisodePicker({
               const watched = episode <= draft;
               const nextUp = episode === draft + 1;
               const notAired = aired > 0 && episode > aired;
+              let delay = 0;
+              if (wave && wave.from !== wave.to) {
+                const low = Math.min(wave.from, wave.to);
+                const high = Math.max(wave.from, wave.to);
+                if (episode > low && episode <= high) {
+                  // Step away from the old mark: up when filling, down when emptying.
+                  const step = wave.to > wave.from ? episode - low - 1 : high - episode;
+                  delay = Math.round((step * WAVE_MS) / Math.max(1, high - low));
+                }
+              }
 
               return (
                 <button
@@ -304,6 +331,7 @@ export default function EpisodePicker({
                   aria-label={`Episode ${episode}${notAired ? ", not aired yet" : ""}`}
                   title={notAired ? "Has not aired yet" : undefined}
                   onClick={() => commit(episode === draftRef.current ? episode - 1 : episode)}
+                  style={delay ? { transitionDelay: `${delay}ms` } : undefined}
                   className={[
                     "tabular relative flex h-10 cursor-pointer items-center justify-center rounded-control",
                     "border text-sm transition-colors duration-150",
@@ -317,14 +345,15 @@ export default function EpisodePicker({
                   ].join(" ")}
                 >
                   {episode}
-                  {watched ? (
-                    <Check
-                      size={12}
-                      weight="bold"
-                      aria-hidden="true"
-                      className="absolute top-1 right-1 text-up"
-                    />
-                  ) : null}
+                  <Check
+                    size={12}
+                    weight="bold"
+                    aria-hidden="true"
+                    style={delay ? { transitionDelay: `${delay}ms` } : undefined}
+                    className={`absolute top-1 right-1 text-up transition-opacity duration-150 ${
+                      watched ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
                 </button>
               );
             })}
@@ -499,7 +528,11 @@ function OffsetControl({ item, onSave }) {
     if (minutes !== saved) onSave(minutes);
   };
 
-  const shifted = adjustedAiringAt(item.next_episode, saved);
+  // While a custom value is being typed, preview it so the times below show what will be saved.
+  const typed = Math.trunc(Number(value));
+  const preview = custom && value.trim() !== "" && Number.isFinite(typed) ? typed : saved;
+  const next = item.next_episode;
+  const airs = adjustedAiringAt(next, preview);
   const segment = (active) =>
     [
       "tabular h-8 cursor-pointer rounded-[6px] px-3 text-xs transition-colors duration-150",
@@ -572,19 +605,36 @@ function OffsetControl({ item, onSave }) {
         ) : null}
       </div>
 
-      <p className="mt-1.5 text-xs text-fg-subtle">
-        {saved === 0 ? (
-          "Airs when AniList says. The Discord bot uses the same delay."
-        ) : shifted ? (
-          <>
-            Next episode shifts to <span className="tabular">{formatCountdown(shifted)}</span>.
-          </>
-        ) : (
-          <>
-            Notifications wait <span className="tabular">{saved}</span> min after AniList.
-          </>
-        )}
-      </p>
+      {next ? (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs tabular-nums">
+          <dt className="text-fg-subtle">Ep {next.episode} airs</dt>
+          <dd className="text-fg">
+            {formatBangkokDateTime(airs)} Thai time
+            {preview !== 0 ? (
+              <span className="text-fg-subtle">
+                {" "}
+                · AniList {formatBangkokTime(next.airing_at)} {preview > 0 ? "+" : "−"}
+                {Math.abs(preview)} min
+              </span>
+            ) : null}
+          </dd>
+          <dt className="text-fg-subtle">Discord alert</dt>
+          <dd className="text-fg-muted">
+            {formatBangkokTime(airs)}–{formatBangkokTime(airs + BOT_CHECK_MINUTES * 60)}
+          </dd>
+        </dl>
+      ) : (
+        <p className="mt-1.5 text-xs text-fg-subtle">
+          {preview === 0 ? (
+            "Discord alerts as soon as AniList lists a new episode."
+          ) : (
+            <>
+              Discord alerts <span className="tabular">{Math.abs(preview)}</span> min{" "}
+              {preview > 0 ? "after" : "before"} AniList lists a new episode.
+            </>
+          )}
+        </p>
+      )}
     </div>
   );
 }

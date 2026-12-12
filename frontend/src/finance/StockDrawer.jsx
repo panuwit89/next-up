@@ -85,7 +85,8 @@ export default function StockDrawer({ symbol, onClose, onRemove }) {
         ) : detail.error ? (
           <ErrorState error={detail.error} onRetry={detail.reload} />
         ) : (
-          <>
+          // Fades over the skeleton it replaces, which is laid out to the same shape.
+          <div className="animate-fade-in">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="tabular text-3xl font-medium text-fg">
                 {formatPrice(data.price, data.currency)}
@@ -164,7 +165,7 @@ export default function StockDrawer({ symbol, onClose, onRemove }) {
                 Remove from watchlist
               </Button>
             </div>
-          </>
+          </div>
         )}
       </div>
     </Drawer>
@@ -255,9 +256,9 @@ function NewsSection({ news }) {
           description="NewsAPI's free tier is rate-limited and results are cached for 6 hours."
         />
       ) : (
-        <ul className="space-y-1">
-          {news.data.articles.map((article) => (
-            <li key={article.url}>
+        <ul className="stagger space-y-1">
+          {news.data.articles.map((article, index) => (
+            <li key={article.url} style={{ "--i": index }}>
               <a
                 href={article.url}
                 target="_blank"
