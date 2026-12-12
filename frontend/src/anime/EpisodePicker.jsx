@@ -13,12 +13,7 @@ import Input from "../components/Input.jsx";
 import { Modal } from "../components/Overlay.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { getPlatforms, setAiringOffset, setPlatform, setWatchedEpisode } from "../lib/api.js";
-import {
-  formatBangkokDateTime,
-  formatBangkokTime,
-  formatCountdown,
-  formatRelative,
-} from "../lib/format.js";
+import { formatBangkokDateTime, formatCountdown, formatRelative } from "../lib/format.js";
 import { EpisodeTrack } from "./AnimeCard.jsx";
 
 // 24 fills whole rows at both 6 and 8 columns.
@@ -28,8 +23,6 @@ const SAVE_DEBOUNCE_MS = 400;
 // matching the 300ms the progress bar takes to reach the same episode.
 const WAVE_MS = 240;
 const OFFSET_PRESETS = [0, 30, 60, 120];
-// The Discord bot looks for new episodes this often (`minutes=10` in anime/bot.py).
-const BOT_CHECK_MINUTES = 10;
 
 /** Airing time as actually shown, i.e. AniList's schedule plus the local delay. */
 export function adjustedAiringAt(next, offsetMinutes) {
@@ -187,7 +180,11 @@ export default function EpisodePicker({
               item.next_episode ? (
                 <span key="next" className="text-fg">
                   Ep {item.next_episode.episode} in{" "}
-                  {formatCountdown(adjustedAiringAt(item.next_episode, item.offset_minutes))}
+                  {formatCountdown(adjustedAiringAt(item.next_episode, item.offset_minutes))}{" "}
+                  {/* Thai time, the zone the Discord bot posts in, with the release delay applied. */}
+                  <span className="text-fg-muted">
+                    ({formatBangkokDateTime(adjustedAiringAt(item.next_episode, item.offset_minutes))})
+                  </span>
                 </span>
               ) : null,
               item.status ? <span key="status">{statusLabel(item.status)}</span> : null,
@@ -280,6 +277,10 @@ export default function EpisodePicker({
 
       {available > 0 ? (
         <>
+          <p className="mb-3 text-xs text-fg-subtle">
+            Tap an episode to mark everything up to it as watched. Tap it again to step back.
+          </p>
+
           {pageCount > 1 ? (
             <div className="mb-3 flex flex-wrap items-center gap-1">
               {Array.from({ length: pageCount }, (_, index) => {
@@ -359,9 +360,6 @@ export default function EpisodePicker({
             })}
           </div>
 
-          <p className="mt-3 text-xs text-fg-subtle">
-            Tap an episode to mark everything up to it as watched. Tap it again to step back.
-          </p>
         </>
       ) : (
         <Input
@@ -528,14 +526,9 @@ function OffsetControl({ item, onSave }) {
     if (minutes !== saved) onSave(minutes);
   };
 
-  // While a custom value is being typed, preview it so the times below show what will be saved.
-  const typed = Math.trunc(Number(value));
-  const preview = custom && value.trim() !== "" && Number.isFinite(typed) ? typed : saved;
-  const next = item.next_episode;
-  const airs = adjustedAiringAt(next, preview);
   const segment = (active) =>
     [
-      "tabular h-8 cursor-pointer rounded-[6px] px-3 text-xs transition-colors duration-150",
+      "tabular h-[30px] cursor-pointer rounded-[6px] px-3 text-xs transition-colors duration-150",
       active ? "bg-surface-3 text-fg" : "text-fg-subtle hover:text-fg-muted",
     ].join(" ");
 
@@ -604,37 +597,6 @@ function OffsetControl({ item, onSave }) {
           </label>
         ) : null}
       </div>
-
-      {next ? (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs tabular-nums">
-          <dt className="text-fg-subtle">Ep {next.episode} airs</dt>
-          <dd className="text-fg">
-            {formatBangkokDateTime(airs)} Thai time
-            {preview !== 0 ? (
-              <span className="text-fg-subtle">
-                {" "}
-                · AniList {formatBangkokTime(next.airing_at)} {preview > 0 ? "+" : "−"}
-                {Math.abs(preview)} min
-              </span>
-            ) : null}
-          </dd>
-          <dt className="text-fg-subtle">Discord alert</dt>
-          <dd className="text-fg-muted">
-            {formatBangkokTime(airs)}–{formatBangkokTime(airs + BOT_CHECK_MINUTES * 60)}
-          </dd>
-        </dl>
-      ) : (
-        <p className="mt-1.5 text-xs text-fg-subtle">
-          {preview === 0 ? (
-            "Discord alerts as soon as AniList lists a new episode."
-          ) : (
-            <>
-              Discord alerts <span className="tabular">{Math.abs(preview)}</span> min{" "}
-              {preview > 0 ? "after" : "before"} AniList lists a new episode.
-            </>
-          )}
-        </p>
-      )}
     </div>
   );
 }

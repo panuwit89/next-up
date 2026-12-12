@@ -159,8 +159,3 @@ export function formatBangkokDateTime(unixSeconds) {
     month: "short",
   });
 }
-
-/** "23:30" in Thai time. */
-export function formatBangkokTime(unixSeconds) {
-  return toDate(unixSeconds).toLocaleTimeString(DATE_LOCALE, BANGKOK);
-}
