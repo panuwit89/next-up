@@ -145,3 +145,22 @@ export function formatCountdown(unixSeconds) {
   if (hours > 0) return `${hours}h ${String(minutes).padStart(2, "0")}m`;
   return `${minutes}m`;
 }
+
+/* Air times are shown in Thai time, the zone the Discord bot posts in, so the
+   dashboard and the bot always quote the same clock. */
+const BANGKOK = { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+
+/** "Sat 13 Dec, 23:30" in Thai time. */
+export function formatBangkokDateTime(unixSeconds) {
+  return toDate(unixSeconds).toLocaleString(DATE_LOCALE, {
+    ...BANGKOK,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
+/** "23:30" in Thai time. */
+export function formatBangkokTime(unixSeconds) {
+  return toDate(unixSeconds).toLocaleTimeString(DATE_LOCALE, BANGKOK);
+}
