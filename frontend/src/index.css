@@ -286,6 +286,51 @@
     animation: flash-down 900ms var(--ease-out-soft);
   }
 
+  /* A removed card fades and shrinks out before the list closes the gap. After
+     .stagger for the same reason as the flashes above. */
+  @keyframes leave {
+    to {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+  }
+  .animate-leave {
+    animation: leave 200ms var(--ease-in-soft) both;
+  }
+
+  /* Episode bars grow from empty on first paint, then follow the inline scaleX.
+     Only a `from` frame, so the animation ends on whatever value the bar holds. */
+  @keyframes track-in {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  .animate-track-in {
+    animation: track-in 500ms var(--ease-out-soft) calc(var(--i, 0) * 30ms + 120ms) backwards;
+  }
+
+  /* Covers joining the selection stack drop onto it. */
+  @keyframes stack-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.85);
+    }
+  }
+  .animate-stack-in {
+    animation: stack-in 180ms var(--ease-out-soft) both;
+  }
+
+  /* The selection count steps up from below. */
+  @keyframes count-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  .animate-count-in {
+    animation: count-in 160ms var(--ease-out-soft) both;
+  }
+
   /* Dense on a mouse, thumb-friendly on a touch screen. */
   .touch-target {
     touch-action: manipulation;

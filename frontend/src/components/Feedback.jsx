@@ -10,7 +10,8 @@ export function Skeleton({ className = "" }) {
 /** Nothing to show yet — never a blank region. */
 export function EmptyState({ icon: Icon, title, description, action }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-card border border-dashed border-line px-6 py-14 text-center">
+    // Rises in, so emptying a list reads as the last item leaving rather than a page swap.
+    <div className="animate-rise-in flex flex-col items-center justify-center rounded-card border border-dashed border-line px-6 py-14 text-center">
       {Icon ? (
         <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-fg-subtle">
           <Icon size={24} aria-hidden="true" />
