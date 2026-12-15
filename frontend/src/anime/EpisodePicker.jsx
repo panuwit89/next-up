@@ -57,6 +57,7 @@ export default function EpisodePicker({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [manual, setManual] = useState(String(item.watched_episode));
   const [wave, setWave] = useState(null);
+  const [pageDirection, setPageDirection] = useState(0);
   const waveTimerRef = useRef(null);
 
   const pageCount = Math.max(1, Math.ceil(available / PER_PAGE));
@@ -291,7 +292,10 @@ export default function EpisodePicker({
                   <button
                     key={index}
                     type="button"
-                    onClick={() => setPage(index)}
+                    onClick={() => {
+                      setPageDirection(index > page ? 1 : -1);
+                      setPage(index);
+                    }}
                     aria-current={active ? "true" : undefined}
                     className={[
                       "tabular h-8 cursor-pointer rounded-control px-3 text-xs",
@@ -308,7 +312,13 @@ export default function EpisodePicker({
             </div>
           ) : null}
 
-          <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
+          <div
+            key={page}
+            className={[
+              "grid grid-cols-6 gap-1.5 sm:grid-cols-8",
+              pageDirection > 0 ? "animate-enter-right" : pageDirection < 0 ? "animate-enter-left" : "",
+            ].join(" ")}
+          >
             {episodes.map((episode) => {
               const watched = episode <= draft;
               const nextUp = episode === draft + 1;

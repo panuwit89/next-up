@@ -309,6 +309,27 @@
     animation: track-in 500ms var(--ease-out-soft) calc(var(--i, 0) * 30ms + 120ms) backwards;
   }
 
+  /* Tab pages slide in from the side their tab sits on. Backwards fill only, so
+     no transform is left on the page afterwards. */
+  @keyframes enter-from-right {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+  }
+  @keyframes enter-from-left {
+    from {
+      opacity: 0;
+      transform: translateX(-16px);
+    }
+  }
+  .animate-enter-right {
+    animation: enter-from-right 240ms var(--ease-out-soft) backwards;
+  }
+  .animate-enter-left {
+    animation: enter-from-left 240ms var(--ease-out-soft) backwards;
+  }
+
   /* Covers joining the selection stack drop onto it. */
   @keyframes stack-in {
     from {

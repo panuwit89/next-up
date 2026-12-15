@@ -42,7 +42,9 @@ export default function Button({
       aria-busy={loading || undefined}
       className={[
         "touch-target inline-flex cursor-pointer items-center rounded-control font-medium",
-        "transition-colors duration-150 select-none",
+        "transition-[color,background-color,border-color,transform] duration-150 select-none",
+        // A small press-in; disabled buttons do not move.
+        "enabled:active:scale-[0.97]",
         "disabled:cursor-not-allowed disabled:opacity-50",
         VARIANTS[variant],
         SIZES[size],
