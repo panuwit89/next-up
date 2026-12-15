@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { CaretDown, CaretUp, Trash, WarningCircle } from "@phosphor-icons/react";
 
 import { formatNumber, formatPercent, formatPrice } from "../lib/format.js";
@@ -38,6 +38,32 @@ export function sortRows(rows, { key, direction }) {
  * as a mouse affordance.
  */
 export default function StockTable({ rows, sort, onSort, onOpen, onRemove, removing }) {
+  const bodyRef = useRef(null);
+  const tops = useRef(new Map());
+
+  // FLIP: after a re-order, start each moved row at its old offset and let it
+  // glide to the new one. offsetTop ignores transforms, so a running glide
+  // never skews the next measurement.
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const next = new Map();
+    for (const row of body.rows) {
+      const symbol = row.dataset.symbol;
+      const top = row.offsetTop;
+      next.set(symbol, top);
+      const before = tops.current.get(symbol);
+      if (!reduce && before !== undefined && before !== top) {
+        row.animate([{ transform: `translateY(${before - top}px)` }, { transform: "none" }], {
+          duration: 320,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)", // --ease-out-soft
+        });
+      }
+    }
+    tops.current = next;
+  }, [rows]);
+
   return (
     <div className="overflow-x-auto rounded-card border border-line bg-surface">
       <table className="w-full min-w-[640px] border-collapse text-sm">
@@ -95,7 +121,7 @@ export default function StockTable({ rows, sort, onSort, onOpen, onRemove, remov
           </tr>
         </thead>
 
-        <tbody className="stagger">
+        <tbody ref={bodyRef} className="stagger">
           {rows.map((row, index) => (
             <Row
               key={row.symbol}
@@ -137,7 +163,7 @@ function Row({ row, index, onOpen, onRemove, removing }) {
 
   if (error) {
     return (
-      <tr style={{ "--i": index }} className="h-14 border-b border-line last:border-0">
+      <tr data-symbol={symbol} style={{ "--i": index }} className="h-14 border-b border-line last:border-0">
         <td className="px-4">
           <span className="font-medium text-fg">{symbol}</span>
           <span className="block max-w-[22ch] truncate text-xs text-fg-subtle">{name}</span>
@@ -159,6 +185,7 @@ function Row({ row, index, onOpen, onRemove, removing }) {
   return (
     <tr
       ref={rowRef}
+      data-symbol={symbol}
       style={{ "--i": index }}
       onClick={onOpen}
       className="h-14 cursor-pointer border-b border-line transition-colors duration-150 last:border-0 hover:bg-surface-2"

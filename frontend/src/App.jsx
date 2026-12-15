@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { ChartLineUp, MonitorPlay, SignOut } from "@phosphor-icons/react";
 
 import LoginPage from "./auth/LoginPage.jsx";
@@ -65,8 +66,47 @@ function UserBadge() {
   );
 }
 
+/**
+ * Where the active tab's underline sits, inset 12px like the link's padding.
+ * Re-measured when the nav resizes (web fonts, the wordmark showing at `sm`);
+ * transitions switch on only after the first placement, so it never slides in
+ * from the left edge on load.
+ */
+function useTabIndicator(navRef, tab) {
+  const [bar, setBar] = useState(null);
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return undefined;
+    const place = () => {
+      const link = nav.querySelector(`[data-tab="${tab}"]`);
+      if (!link) return;
+      setBar((previous) => ({
+        x: link.offsetLeft + 12,
+        width: link.offsetWidth - 24,
+        ready: previous !== null,
+      }));
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [navRef, tab]);
+
+  return bar;
+}
+
 function Dashboard() {
   const { tab, param, navigate } = useRoute();
+  const navRef = useRef(null);
+  const bar = useTabIndicator(navRef, tab);
+
+  // Pages enter from the side their tab sits on, so the two read as neighbours.
+  const tabIndex = TABS.findIndex((item) => item.id === tab);
+  const [entered, setEntered] = useState({ index: tabIndex, direction: 0 });
+  if (entered.index !== tabIndex) {
+    setEntered({ index: tabIndex, direction: tabIndex > entered.index ? 1 : -1 });
+  }
 
   return (
     <ToastProvider>
@@ -77,7 +117,8 @@ function Dashboard() {
         Skip to content
       </a>
 
-      <div className="min-h-dvh">
+      {/* Clips the few pixels a page slides in from, so no sideways scrollbar flashes. */}
+      <div className="min-h-dvh overflow-x-clip">
         <header className="sticky top-0 z-40 border-b border-line bg-bg">
           <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
             <a
@@ -91,12 +132,13 @@ function Dashboard() {
               </span>
             </a>
 
-            <nav aria-label="Sections" className="flex items-center gap-1">
+            <nav ref={navRef} aria-label="Sections" className="relative flex items-center gap-1">
               {TABS.map(({ id, label, icon: Icon }) => {
                 const active = tab === id;
                 return (
                   <a
                     key={id}
+                    data-tab={id}
                     href={`#/${id}`}
                     aria-current={active ? "page" : undefined}
                     className={[
@@ -107,15 +149,20 @@ function Dashboard() {
                   >
                     <Icon size={16} aria-hidden="true" />
                     {label}
-                    {active ? (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-3 -bottom-2.5 h-0.5 rounded-full bg-primary-fg"
-                      />
-                    ) : null}
                   </a>
                 );
               })}
+              {bar ? (
+                // One bar for all tabs, so it slides to the new one instead of blinking.
+                <span
+                  aria-hidden="true"
+                  className={[
+                    "pointer-events-none absolute -bottom-2.5 left-0 h-0.5 w-px origin-left bg-primary-fg",
+                    bar.ready ? "transition-transform duration-300 ease-out-soft" : "",
+                  ].join(" ")}
+                  style={{ transform: `translateX(${bar.x}px) scaleX(${bar.width})` }}
+                />
+              ) : null}
             </nav>
 
             <UserBadge />
@@ -123,17 +170,28 @@ function Dashboard() {
         </header>
 
         <main id="main" className="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6">
-          {tab === "finance" ? (
-            <FinancePage
-              openSymbol={param}
-              onOpenSymbol={(symbol) => navigate("finance", symbol)}
-            />
-          ) : (
-            <AnimePage
-              openAnimeId={param ? Number(param) : null}
-              onOpenAnime={(animeId, morphFrom) => navigate("anime", animeId, { morphFrom })}
-            />
-          )}
+          <div
+            key={tab}
+            className={
+              entered.direction > 0
+                ? "animate-enter-right"
+                : entered.direction < 0
+                  ? "animate-enter-left"
+                  : ""
+            }
+          >
+            {tab === "finance" ? (
+              <FinancePage
+                openSymbol={param}
+                onOpenSymbol={(symbol) => navigate("finance", symbol)}
+              />
+            ) : (
+              <AnimePage
+                openAnimeId={param ? Number(param) : null}
+                onOpenAnime={(animeId, morphFrom) => navigate("anime", animeId, { morphFrom })}
+              />
+            )}
+          </div>
         </main>
       </div>
     </ToastProvider>
