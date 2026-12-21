@@ -75,7 +75,9 @@ function useDialogBehaviour(open, panelRef, onClose) {
     const focusTimer = window.setTimeout(() => {
       const panel = panelRef.current;
       if (!panel) return;
-      const first = panel.querySelector(FOCUSABLE);
+      // Children opt in with data-autofocus, not autoFocus: React's autoFocus
+      // runs before this effect and would be remembered as the focus to restore.
+      const first = panel.querySelector("[data-autofocus]") ?? panel.querySelector(FOCUSABLE);
       (first ?? panel).focus({ preventScroll: true });
     }, 0);
 

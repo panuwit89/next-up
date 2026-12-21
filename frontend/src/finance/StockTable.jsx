@@ -65,7 +65,7 @@ export default function StockTable({ rows, sort, onSort, onOpen, onRemove, remov
   }, [rows]);
 
   return (
-    <div className="overflow-x-auto rounded-card border border-line bg-surface">
+    <div className="relative overflow-x-auto rounded-card border border-line bg-surface">
       <table className="w-full min-w-[640px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-line">

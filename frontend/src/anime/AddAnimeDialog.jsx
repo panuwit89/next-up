@@ -64,7 +64,7 @@ export default function AddAnimeDialog({ trackedIds, onClose, onAdded }) {
         placeholder="Frieren, Dandadan, 21…"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        autoFocus
+        data-autofocus
       />
 
       <div className="mt-4">

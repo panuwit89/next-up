@@ -147,7 +147,8 @@ function Dashboard() {
                       active ? "text-fg" : "text-fg-subtle hover:bg-surface hover:text-fg-muted",
                     ].join(" ")}
                   >
-                    <Icon size={16} aria-hidden="true" />
+                    {/* Hidden on the narrowest phones so Sign out still fits the header. */}
+                    <Icon size={16} aria-hidden="true" className="max-[359px]:hidden" />
                     {label}
                   </a>
                 );
