@@ -28,6 +28,7 @@ export default function AnimeCard({ item, index, selectMode, selected, covered, 
   // Handed to onActivate so the cover can morph into the episode picker's.
   const coverRef = useRef(null);
   const [coverLoaded, setCoverLoaded] = useState(false);
+  const [coverFailed, setCoverFailed] = useState(false);
 
   // Progress saved from the open picker would land on the card unseen, behind
   // the modal. Hold the old value until the picker closes, so the bar and the
@@ -53,7 +54,9 @@ export default function AnimeCard({ item, index, selectMode, selected, covered, 
 
   const label = selectMode
     ? `${selected ? "Deselect" : "Select"} ${title}`
-    : `${title} — watched ${watched} of ${total ?? "?"} episodes. Open episode picker.`;
+    : `${title} — watched ${watched} of ${total ?? "?"} episodes${
+        unavailable ? ", not found on AniList" : ""
+      }. Open episode picker.`;
 
   return (
     <button
@@ -82,13 +85,14 @@ export default function AnimeCard({ item, index, selectMode, selected, covered, 
             : "border-line group-hover:border-line-strong",
         ].join(" ")}
       >
-        {cover ? (
+        {cover && !coverFailed ? (
           <img
             src={cover}
             alt=""
             loading="lazy"
             decoding="async"
             onLoad={() => setCoverLoaded(true)}
+            onError={() => setCoverFailed(true)}
             className={`h-full w-full object-cover transition-opacity duration-300 ${
               coverLoaded ? "opacity-100" : "opacity-0"
             }`}

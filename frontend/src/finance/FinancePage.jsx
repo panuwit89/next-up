@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowClockwise, CaretDown, CaretUp, ChartLineUp, Plus } from "@phosphor-icons/react";
 
 import StockDrawer from "./StockDrawer.jsx";
@@ -26,6 +26,12 @@ export default function FinancePage({ openSymbol, onOpenSymbol }) {
   // rows stay mounted and can flash their price changes instead of blinking
   // back to a skeleton.
   const firstLoad = loading && !data;
+
+  // A failed refresh keeps the last prices on screen and says so.
+  useEffect(() => {
+    if (error && data) toast.error(`Couldn't refresh prices: ${error.message}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort]);
 
   const movers = useMemo(() => {
@@ -139,7 +145,7 @@ export default function FinancePage({ openSymbol, onOpenSymbol }) {
 
       {firstLoad ? (
         <TableSkeleton />
-      ) : error ? (
+      ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : rows.length === 0 ? (
         <EmptyState
@@ -159,8 +165,8 @@ export default function FinancePage({ openSymbol, onOpenSymbol }) {
       )}
 
       <p className="mt-3 text-xs text-fg-subtle">
-        EMA windows are trading days: 5, 10 and 21 sessions. Prices come from Yahoo Finance and
-        are cached for 15 minutes.
+        EMA windows are trading days: 5, 10 and 21 sessions. Prices come from Yahoo Finance, or
+        Twelve Data when Yahoo is unavailable, and are cached for 15 minutes.
       </p>
 
       {openSymbol ? (

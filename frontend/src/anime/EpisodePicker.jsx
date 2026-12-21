@@ -118,7 +118,11 @@ export default function EpisodePicker({
       window.clearTimeout(timerRef.current);
       window.clearTimeout(waveTimerRef.current);
       const pending = pendingRef.current;
-      if (pending !== null && pending !== savedRef.current) flush.current(pending);
+      if (pending === null || pending === savedRef.current) return;
+      flush.current(pending).then((result) => {
+        // The picker is gone, so the toast is the only place this can surface.
+        if (result !== true) toast.error(`Couldn't save episode ${pending} of ${item.title}`);
+      });
     },
     [],
   );
@@ -443,9 +447,9 @@ function PlatformSelect({ item, onPick }) {
           value={selected}
           onChange={(event) => onPick(event.target.value || null)}
           className={[
-            "touch-target h-9 min-w-0 flex-1 cursor-pointer rounded-control border border-line",
+            "touch-target h-9 min-w-0 flex-1 cursor-pointer rounded-control border border-line-field",
             "bg-surface-2 px-3 text-sm text-fg transition-colors duration-150",
-            "hover:bg-surface-3 focus:border-primary-fg focus:outline-none",
+            "hover:bg-surface-3 focus:border-primary-fg",
           ].join(" ")}
         >
           <option value="">Not set</option>
@@ -598,9 +602,9 @@ function OffsetControl({ item, onSave }) {
                 if (event.key === "Enter") event.currentTarget.blur();
               }}
               className={[
-                "touch-target tabular h-9 w-20 rounded-control border border-line bg-surface-2 px-3",
+                "touch-target tabular h-9 w-20 rounded-control border border-line-field bg-surface-2 px-3",
                 "text-sm text-fg transition-colors duration-150",
-                "focus:border-primary-fg focus:outline-none",
+                "focus:border-primary-fg",
               ].join(" ")}
             />
             <span className="text-sm text-fg-subtle">min</span>

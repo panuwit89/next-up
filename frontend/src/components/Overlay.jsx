@@ -158,7 +158,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
       >
         <header className="flex items-start gap-3 border-b border-line px-6 py-4">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-lg font-medium text-fg">{title}</h2>
+            <h2 className="line-clamp-2 text-lg font-medium text-fg">{title}</h2>
             {subtitle ? <p className="mt-1 text-sm text-fg-muted">{subtitle}</p> : null}
           </div>
           <Button variant="ghost" size="icon" onClick={requestClose} aria-label="Close dialog">

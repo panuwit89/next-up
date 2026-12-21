@@ -25,7 +25,8 @@ export function useAsync(loader, deps = []) {
       })
       .catch((error) => {
         if (!active || error.name === "AbortError") return;
-        setState({ data: null, error, loading: false });
+        // Keep what is already on screen; callers show the error beside it.
+        setState((previous) => ({ data: previous.data, error, loading: false }));
       });
 
     return () => {

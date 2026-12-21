@@ -95,7 +95,7 @@ export default function StockTable({ rows, sort, onSort, onOpen, onRemove, remov
                     type="button"
                     onClick={() => onSort(column.key)}
                     className={[
-                      "inline-flex cursor-pointer items-center gap-1 transition-colors duration-150 hover:text-fg",
+                      "inline-flex h-10 cursor-pointer items-center gap-1 transition-colors duration-150 hover:text-fg",
                       active ? "text-fg" : "",
                       column.align === "right" ? "flex-row-reverse" : "",
                     ].join(" ")}

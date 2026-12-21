@@ -66,8 +66,15 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
   const [removing, setRemoving] = useState(false);
   const [leaving, setLeaving] = useState(() => new Set());
   const [open, setOpen] = useState(() => {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    return stored ?? Object.fromEntries(SECTIONS.map((s) => [s.key, s.defaultOpen]));
+    let stored = null;
+    try {
+      stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    } catch {
+      // A corrupt value is only a layout preference: fall back to the defaults.
+    }
+    return stored && typeof stored === "object"
+      ? stored
+      : Object.fromEntries(SECTIONS.map((s) => [s.key, s.defaultOpen]));
   });
 
   // Keeps the "next episode in 4h 12m" pills honest.
@@ -100,6 +107,20 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
     : null;
 
   const closePicker = useCallback(() => onOpenAnime(null), [onOpenAnime]);
+
+  // A deep link to a show that isn't (or is no longer) in the list.
+  const missing = Boolean(openAnimeId && data && !loading && !openItem);
+  useEffect(() => {
+    if (!missing) return;
+    toast.error("That show isn't in your list");
+    closePicker();
+  }, [missing, toast, closePicker]);
+
+  // A failed refresh keeps the list on screen and says so.
+  useEffect(() => {
+    if (error && data) toast.error(`Couldn't refresh your list: ${error.message}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
 
   const handleProgress = useCallback(
     (animeId, watched) => patch((current) => regroup(current, animeId, { watched_episode: watched })),
@@ -238,7 +259,7 @@ export default function AnimePage({ openAnimeId, onOpenAnime }) {
       {/* A refetch keeps the grid on screen; only the first load shows skeletons. */}
       {loading && !data ? (
         <LoadingGrid />
-      ) : error ? (
+      ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : allItems.length === 0 ? (
         <EmptyState

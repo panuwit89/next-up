@@ -22,6 +22,8 @@
   /* Borders — the low one is a hairline, the strong one marks focus/selection. */
   --color-line: rgba(237, 237, 237, 0.08);
   --color-line-strong: rgba(237, 237, 237, 0.16);
+  /* Form field edges: 3:1 against bg and surface (WCAG 1.4.11). */
+  --color-line-field: #66666c;
 
   /* Accent — cobalt, used rarely: the selected tab, focus, the logo.
      Primary buttons are off-white (--color-fg) instead. */
@@ -394,6 +396,7 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

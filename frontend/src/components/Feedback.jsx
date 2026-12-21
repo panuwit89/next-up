@@ -1,3 +1,4 @@
+import { Component } from "react";
 import { ArrowClockwise, WarningCircle } from "@phosphor-icons/react";
 
 import Button from "./Button.jsx";
@@ -69,4 +70,30 @@ export function ErrorState({ error, onRetry, compact = false }) {
       ) : null}
     </div>
   );
+}
+
+/**
+ * Catches a render crash so one broken view shows a recovery path instead of
+ * a white screen. Give it a `key` that changes on navigation to reset it.
+ */
+export class ErrorBoundary extends Component {
+  state = { error: null };
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  componentDidCatch(error, info) {
+    console.error(error, info.componentStack);
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <ErrorState
+        error={{ message: "Something on this page broke. Reloading usually fixes it." }}
+        onRetry={() => window.location.reload()}
+      />
+    );
+  }
 }
