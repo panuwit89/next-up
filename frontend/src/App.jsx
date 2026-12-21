@@ -6,6 +6,7 @@ import { SessionProvider, useSession } from "./auth/Session.jsx";
 import AnimePage from "./anime/AnimePage.jsx";
 import FinancePage from "./finance/FinancePage.jsx";
 import Logo from "./components/Logo.jsx";
+import { ErrorBoundary } from "./components/Feedback.jsx";
 import { ToastProvider } from "./components/Toast.jsx";
 import { useRoute } from "./lib/hooks.js";
 
@@ -26,14 +27,30 @@ const TABS = [
 export default function App() {
   return (
     <SessionProvider>
-      <Gate />
+      <ErrorBoundary>
+        <Gate />
+      </ErrorBoundary>
     </SessionProvider>
   );
 }
 
 function Gate() {
   const { status } = useSession();
-  if (status === "loading") return <div className="min-h-dvh" aria-busy="true" />;
+  if (status === "loading") {
+    // Shown after a beat, so a fast session check never flashes it; a cold
+    // start on Render can take ~30s, and a blank page looks broken.
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        className="animate-fade-slow flex min-h-dvh flex-col items-center justify-center gap-3 text-sm text-fg-muted"
+        style={{ "--delay": "600ms" }}
+      >
+        <Logo size={32} />
+        Connecting to {APP_NAME}…
+      </div>
+    );
+  }
   if (status === "anon") return <LoginPage appName={APP_NAME} />;
   return <Dashboard />;
 }
@@ -147,7 +164,8 @@ function Dashboard() {
                       active ? "text-fg" : "text-fg-subtle hover:bg-surface hover:text-fg-muted",
                     ].join(" ")}
                   >
-                    <Icon size={16} aria-hidden="true" />
+                    {/* Hidden on the narrowest phones so Sign out still fits the header. */}
+                    <Icon size={16} aria-hidden="true" className="max-[359px]:hidden" />
                     {label}
                   </a>
                 );
@@ -180,17 +198,19 @@ function Dashboard() {
                   : ""
             }
           >
-            {tab === "finance" ? (
-              <FinancePage
-                openSymbol={param}
-                onOpenSymbol={(symbol) => navigate("finance", symbol)}
-              />
-            ) : (
-              <AnimePage
-                openAnimeId={param ? Number(param) : null}
-                onOpenAnime={(animeId, morphFrom) => navigate("anime", animeId, { morphFrom })}
-              />
-            )}
+            <ErrorBoundary>
+              {tab === "finance" ? (
+                <FinancePage
+                  openSymbol={param}
+                  onOpenSymbol={(symbol) => navigate("finance", symbol)}
+                />
+              ) : (
+                <AnimePage
+                  openAnimeId={param ? Number(param) : null}
+                  onOpenAnime={(animeId, morphFrom) => navigate("anime", animeId, { morphFrom })}
+                />
+              )}
+            </ErrorBoundary>
           </div>
         </main>
       </div>

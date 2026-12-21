@@ -39,7 +39,7 @@ const Input = forwardRef(function Input(
             "transition-colors duration-150 outline-none",
             "focus:border-ring focus:ring-2 focus:ring-ring/30",
             Icon ? "pr-3 pl-9" : "px-3",
-            error ? "border-danger" : "border-line",
+            error ? "border-danger" : "border-line-field",
           ].join(" ")}
           {...props}
         />

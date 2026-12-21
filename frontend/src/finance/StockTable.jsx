@@ -65,7 +65,7 @@ export default function StockTable({ rows, sort, onSort, onOpen, onRemove, remov
   }, [rows]);
 
   return (
-    <div className="overflow-x-auto rounded-card border border-line bg-surface">
+    <div className="relative overflow-x-auto rounded-card border border-line bg-surface">
       <table className="w-full min-w-[640px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-line">
@@ -95,7 +95,7 @@ export default function StockTable({ rows, sort, onSort, onOpen, onRemove, remov
                     type="button"
                     onClick={() => onSort(column.key)}
                     className={[
-                      "inline-flex cursor-pointer items-center gap-1 transition-colors duration-150 hover:text-fg",
+                      "inline-flex h-10 cursor-pointer items-center gap-1 transition-colors duration-150 hover:text-fg",
                       active ? "text-fg" : "",
                       column.align === "right" ? "flex-row-reverse" : "",
                     ].join(" ")}

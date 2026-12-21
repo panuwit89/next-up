@@ -64,7 +64,7 @@ export default function AddAnimeDialog({ trackedIds, onClose, onAdded }) {
         placeholder="Frieren, Dandadan, 21…"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        autoFocus
+        data-autofocus
       />
 
       <div className="mt-4">
@@ -150,6 +150,7 @@ export default function AddAnimeDialog({ trackedIds, onClose, onAdded }) {
                       loading={adding === result.anime_id}
                       disabled={adding !== null}
                       onClick={() => add(result)}
+                      aria-label={`Add ${result.title}`}
                     >
                       {adding === result.anime_id ? null : (
                         <Plus size={16} aria-hidden="true" />

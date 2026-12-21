@@ -80,9 +80,11 @@ export default function StockDrawer({ symbol, onClose, onRemove }) {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6">
-        {detail.loading ? (
+        {/* Only the first load shows the skeleton: a range change keeps the
+            tabs mounted so keyboard focus stays on the one just pressed. */}
+        {detail.loading && !data ? (
           <DetailSkeleton />
-        ) : detail.error ? (
+        ) : detail.error && !data ? (
           <ErrorState error={detail.error} onRetry={detail.reload} />
         ) : (
           // Fades over the skeleton it replaces, which is laid out to the same shape.
@@ -142,7 +144,16 @@ export default function StockDrawer({ symbol, onClose, onRemove }) {
               </label>
             </div>
 
-            <div className="mt-3">
+            {detail.error ? (
+              <div className="mt-3">
+                <ErrorState error={detail.error} onRetry={detail.reload} compact />
+              </div>
+            ) : null}
+
+            <div
+              className={`mt-3 transition-opacity duration-150 ${detail.loading ? "opacity-50" : ""}`}
+              aria-busy={detail.loading}
+            >
               <PriceChart
                 candles={data.candles ?? []}
                 previousClose={data.previous_close}
